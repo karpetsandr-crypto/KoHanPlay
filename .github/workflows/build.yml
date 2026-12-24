@@ -1,17 +1,35 @@
-name: Сборка KoHanPlay
-on: [push, workflow_dispatch]
+name: Сборка и публикация KoHanPlay
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+      PUBKEY: ${{ vars.UPDATER_PUBKEY }}
+      REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install
-      - run: npm run tauri build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KoHanPlay-setup
-          path: src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
+      - name: Настройка обновлений
+        shell: bash
+        run: |
+          node -e 'require("fs").writeFileSync("updater.json",JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:process.env.PUBKEY.trim(),endpoints:[`https://github.com/${process.env.REPO}/releases/latest/download/latest.json`]}}}))'
+      - run: npm run tauri build -- --config updater.json
+      - name: Публикация версии
+        shell: bash
+        run: |
+          V=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          cd src-tauri/target/release/bundle/nsis
+          F="KoHanPlay_${V}_x64-setup.exe"
+          V=$V F=$F node -e 'const fs=require("fs"),e=process.env;fs.writeFileSync("latest.json",JSON.stringify({version:e.V,platforms:{"windows-x86_64":{signature:fs.readFileSync(e.F+".sig","utf8"),url:`https://github.com/${e.REPO}/releases/download/v${e.V}/${e.F}`}}}))'
+          gh release create "v$V" "$F" latest.json --repo "$REPO" --title "KoHanPlay $V" --notes "Версия $V" || gh release upload "v$V" "$F" latest.json --repo "$REPO" --clobber
