@@ -46,17 +46,17 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
 
   return (
     <>
-      <div className="bar">
+      {!home && <div className="bar">
         <input className="search" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="act" onClick={addExe}>Добавить игру</button>
         <button className="act" onClick={scan}>Найти игры Steam</button>
-      </div>
+      </div>}
       {home && (
         <header className="hero">
           <h1>KoHan<b>Play</b></h1>
           <p>Играйте. Оптимизируйте. Наслаждайтесь.</p>
           {last && <button className="primary" disabled={last[7]} onClick={() => run("play", { id: last[0] })}>▶ {last[7] ? "Запущена: " : "Запустить "}{last[1]}</button>}
-          <img src="/emblem.png" alt="" />
+          <img src="/girl.jpg" alt="" />
         </header>
       )}
       {message && <p role="status">{message}</p>}
@@ -72,6 +72,13 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
               {edit.sure ? "Точно убрать?" : "Убрать из библиотеки"}
             </button>
           </div>
+        </div>
+      )}
+      {home && (
+        <div className="quick">
+          <button onClick={addExe}>Добавить игру</button>
+          <button onClick={scan}>Найти игры Steam</button>
+          <button onClick={all}>Открыть библиотеку</button>
         </div>
       )}
       {games.length === 0 ? (

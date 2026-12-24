@@ -1,6 +1,6 @@
 [package]
 name = "kohanplay"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [build-dependencies]
@@ -11,6 +11,9 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
 base64 = "0.22"
+tauri-plugin-updater = "2"
+sysinfo = "0.32"
+nvml-wrapper = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

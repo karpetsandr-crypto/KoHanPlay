@@ -6,7 +6,7 @@ use rusqlite::{params, Connection};
 use std::{collections::HashSet, path::Path, process::Command, sync::Mutex, thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Manager, State};
 
-struct App { db: Mutex<Connection>, running: Mutex<HashSet<i64>> }
+struct App { sys: Mutex<sysinfo::System>, db: Mutex<Connection>, running: Mutex<HashSet<i64>> }
 type R<T> = Result<T, String>;
 fn err<E: ToString>(e: E) -> String { e.to_string() }
 
@@ -119,9 +119,27 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
     Ok(())
 }
 
+// CPU %, RAM %, затем для NVIDIA: GPU %, VRAM %, °C, Вт
+#[tauri::command]
+fn stats(app: State<App>) -> R<[Option<u32>; 6]> {
+    let mut s = app.sys.lock().map_err(err)?;
+    s.refresh_cpu_usage();
+    s.refresh_memory();
+    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None];
+    static NVML: std::sync::OnceLock<Option<nvml_wrapper::Nvml>> = std::sync::OnceLock::new();
+    if let Some(d) = NVML.get_or_init(|| nvml_wrapper::Nvml::init().ok()).as_ref().and_then(|n| n.device_by_index(0).ok()) {
+        out[2] = d.utilization_rates().ok().map(|u| u.gpu);
+        out[3] = d.memory_info().ok().map(|m| (m.used * 100 / m.total.max(1)) as u32);
+        out[4] = d.temperature(nvml_wrapper::enum_wrappers::device::TemperatureSensor::Gpu).ok();
+        out[5] = d.power_usage().ok().map(|p| p / 1000);
+    }
+    Ok(out)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|a| {
             let dir = a.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -130,10 +148,10 @@ fn main() {
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL,
                 args TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', fav INTEGER NOT NULL DEFAULT 0,
                 seconds INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, UNIQUE(kind,target))")?;
-            a.manage(App { db: Mutex::new(db), running: Mutex::default() });
+            a.manage(App { sys: Mutex::new(sysinfo::System::new()), db: Mutex::new(db), running: Mutex::default() });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }
