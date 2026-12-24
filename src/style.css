@@ -1,0 +1,16 @@
+:root{--bg:#090a16;--panel:#0f1024;--text:#ece9ff;--muted:#9d98c4;--magenta:#d414f5;--violet:#7a16e8;--cyan:#19c8ff;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Bahnschrift","Segoe UI",sans-serif;user-select:none}
+.app{display:grid;grid-template-columns:220px 1fr;height:100vh}
+nav{background:var(--panel);padding:20px 12px;display:flex;flex-direction:column;gap:6px;border-right:1px solid #7a16e855}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700;font-stretch:condensed;color:var(--magenta);text-shadow:0 0 12px var(--violet);margin-bottom:24px}
+.brand img{width:44px;border-radius:10px}
+button{font:inherit;font-size:17px;text-align:left;padding:11px 14px;background:none;border:1px solid transparent;border-radius:8px;color:var(--muted);cursor:pointer}
+button:hover{color:var(--text)}
+button:focus-visible{outline:2px solid var(--cyan)}
+button[aria-current]{color:#fff;border-color:var(--magenta);background:#d414f522;box-shadow:0 0 14px #d414f566,inset 0 -2px 0 var(--cyan)}
+main{padding:28px 36px;overflow:auto;display:flex;flex-direction:column;gap:20px}
+h1{font-size:32px}
+p{color:var(--muted)}
+.empty{flex:1;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center}
+.empty img{width:240px;mask-image:radial-gradient(circle,#000 55%,transparent 72%)}
