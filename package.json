@@ -1,0 +1,35 @@
+{
+  "name": "kohanplay",
+  "productName": "KoHanPlay",
+  "version": "0.0.1",
+  "description": "KoHanPlay - единый лаунчер игр для ПК",
+  "main": "src/main.js",
+  "author": "KoHan",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.kohan.kohanplay",
+    "productName": "KoHanPlay",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.png",
+      "artifactName": "KoHanPlay-portable.exe"
+    }
+  }
+}
