@@ -73,3 +73,4 @@ footer button{margin-left:auto;padding:3px 14px;font-size:14px}
 .ring span{display:grid;text-align:center;font-size:13px}.ring strong{font-size:20px}
 .ai img{width:100%;max-height:220px;object-fit:cover;border-radius:10px}
 @media(max-width:1100px){.app{grid-template-columns:190px 1fr}aside{display:none}.top{grid-column:2}footer{grid-column:1/3}}
+.quick{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}

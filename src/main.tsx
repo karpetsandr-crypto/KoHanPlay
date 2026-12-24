@@ -63,7 +63,7 @@ function App() {
             <h2>Настройки</h2>
             <label className="check"><input type="checkbox" checked={calm} onChange={(e) => toggle("calm", e.target.checked, setCalm)} />Отключить свечение и анимации</label>
             <label className="check"><input type="checkbox" checked={compact} onChange={(e) => toggle("compact", e.target.checked, setCompact)} />Компактный режим</label>
-            <p>Версия 0.3.0</p>
+            <p>Версия 0.4.0</p>
           </section>
         ) : (
           <Library key={page} home={page === "home"} all={() => setPage("library")} />
@@ -74,7 +74,7 @@ function App() {
         <section className="panel ai"><h2>Gaming AI</h2><img src="/bot.jpg" alt="" /><p>Советы по настройкам и прохождению появятся в следующей версии.</p></section>
       </aside>
       <footer>
-        <span>{status}</span><span>Версия 0.3.0</span>
+        <span>{status}</span><span>Версия 0.4.0</span>
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

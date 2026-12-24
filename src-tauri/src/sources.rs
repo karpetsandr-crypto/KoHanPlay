@@ -1,0 +1,63 @@
+use std::{fs, path::{Path, PathBuf}};
+
+pub struct Found { pub kind: &'static str, pub target: String, pub name: String, pub dir: String }
+
+fn biggest_exe(dir: &Path, depth: u8, best: &mut Option<(u64, PathBuf)>) {
+    const SKIP: [&str; 8] = ["unins", "setup", "redist", "crash", "dxwebsetup", "dotnet", "install", "helper"];
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().to_lowercase();
+        if p.is_dir() {
+            if depth > 0 && !name.contains("redist") { biggest_exe(&p, depth - 1, best); }
+        } else if name.ends_with(".exe") && !SKIP.iter().any(|s| name.contains(s)) {
+            let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+            if best.as_ref().map_or(true, |b| size > b.0) { *best = Some((size, p)); }
+        }
+    }
+}
+
+// каждая подпапка считается отдельной игрой, берётся самый большой .exe
+pub fn folder(root: &Path) -> Vec<Found> {
+    fs::read_dir(root).into_iter().flatten().flatten().filter(|e| e.path().is_dir()).filter_map(|e| {
+        let mut best = None;
+        biggest_exe(&e.path(), 3, &mut best);
+        Some(Found { kind: "exe", target: best?.1.to_string_lossy().into(), name: e.file_name().to_string_lossy().into(), dir: e.path().to_string_lossy().into() })
+    }).collect()
+}
+
+pub fn epic() -> Vec<Found> {
+    let base = std::env::var("PROGRAMDATA").unwrap_or_default();
+    let dir = Path::new(&base).join("Epic/EpicGamesLauncher/Data/Manifests");
+    fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
+        let j: serde_json::Value = serde_json::from_str(&fs::read_to_string(e.path()).ok()?).ok()?;
+        if j["LaunchExecutable"].as_str()?.is_empty() { return None; }
+        Some(Found { kind: "epic", target: j["AppName"].as_str()?.into(), name: j["DisplayName"].as_str()?.into(), dir: j["InstallLocation"].as_str()?.into() })
+    }).collect()
+}
+
+pub fn gog() -> Vec<Found> {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+        if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\GOG.com\Games") {
+            return k.enum_keys().flatten().filter_map(|id| {
+                let g = k.open_subkey(id).ok()?;
+                Some(Found { kind: "exe", target: g.get_value("exe").ok()?, name: g.get_value("gameName").ok()?, dir: g.get_value("path").ok()? })
+            }).collect();
+        }
+    }
+    Vec::new()
+}
+
+// обложка из Steam, только при точном совпадении названия
+pub fn online_cover(name: &str) -> Option<Vec<u8>> {
+    let clean = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let text = ureq::get("https://store.steampowered.com/api/storesearch/").query("term", name).query("cc", "us").query("l", "english")
+        .timeout(std::time::Duration::from_secs(8)).call().ok()?.into_string().ok()?;
+    let j: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let id = j["items"].as_array()?.iter().find(|i| clean(i["name"].as_str().unwrap_or("")) == clean(name))?["id"].as_u64()?;
+    let mut out = Vec::new();
+    let r = ureq::get(&format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg")).timeout(std::time::Duration::from_secs(8)).call().ok()?;
+    std::io::Read::read_to_end(&mut r.into_reader(), &mut out).ok()?;
+    Some(out)
+}
