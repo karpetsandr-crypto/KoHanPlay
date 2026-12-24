@@ -1,32 +1,17 @@
-name: Build KoHanPlay
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
+name: Сборка KoHanPlay
+on: [push, workflow_dispatch]
 jobs:
-  build-windows:
+  windows:
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install
+      - run: npm run tauri build
+      - uses: actions/upload-artifact@v4
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build portable exe
-        run: npm run build
-
-      - name: Upload exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: KoHanPlay-portable
-          path: dist/KoHanPlay-portable.exe
+          name: KoHanPlay-setup
+          path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
