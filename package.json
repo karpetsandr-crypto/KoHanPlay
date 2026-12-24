@@ -1,7 +1,7 @@
 {
   "name": "kohanplay",
   "productName": "KoHanPlay",
-  "version": "0.0.1",
+  "version": "0.2.0",
   "description": "KoHanPlay - единый лаунчер игр для ПК",
   "main": "src/main.js",
   "author": "KoHan",

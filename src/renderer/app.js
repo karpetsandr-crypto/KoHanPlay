@@ -11,58 +11,6 @@ navButtons.forEach((btn) => {
   });
 });
 
-// ---------- Демо-карточки игр ----------
-const demoGames = [
-  { name: 'Демо-игра 1', src: 'Steam', a: '#6d28d9', b: '#22d3ee' },
-  { name: 'Демо-игра 2', src: 'Epic Games', a: '#c026d3', b: '#6d28d9' },
-  { name: 'Демо-игра 3', src: 'GOG', a: '#0e7490', b: '#a020f0' },
-  { name: 'Демо-игра 4', src: 'Папка D:\\Games', a: '#a020f0', b: '#be185d' },
-  { name: 'Демо-игра 5', src: 'Steam', a: '#4c1d95', b: '#c026d3' },
-  { name: 'Демо-игра 6', src: 'Папка D:\\Games', a: '#22d3ee', b: '#6d28d9' },
-];
-
-const grid = document.getElementById('game-grid');
-
-function renderGames(filter) {
-  grid.textContent = '';
-  const q = (filter || '').trim().toLowerCase();
-  demoGames
-    .filter((g) => g.name.toLowerCase().includes(q))
-    .forEach((g) => {
-      const card = document.createElement('div');
-      card.className = 'game';
-
-      const cover = document.createElement('div');
-      cover.className = 'cover';
-      cover.style.background = `linear-gradient(160deg, ${g.a}, ${g.b})`;
-      cover.textContent = g.name.slice(-1);
-
-      const badge = document.createElement('div');
-      badge.className = 'badge';
-      badge.textContent = 'ДЕМО';
-
-      const play = document.createElement('div');
-      play.className = 'play';
-      play.textContent = '▶ Играть';
-
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      const name = document.createElement('div');
-      name.className = 'name';
-      name.textContent = g.name;
-      const src = document.createElement('div');
-      src.className = 'src';
-      src.textContent = g.src;
-      meta.append(name, src);
-
-      card.append(cover, badge, play, meta);
-      grid.appendChild(card);
-    });
-}
-
-renderGames('');
-document.getElementById('search').addEventListener('input', (e) => renderGames(e.target.value));
-
 // ---------- Графики мониторинга ----------
 const HISTORY = 60;
 
