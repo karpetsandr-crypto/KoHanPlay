@@ -26,7 +26,11 @@ banner.save("app/src/main/res/drawable-xhdpi/atv_banner.png")
 # экран «Мой ПК»
 import shutil
 shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "RemoteActivity.java"), "app/src/main/java/com/limelight/")
-sub("app/src/main/AndroidManifest.xml", "</application>", """    <activity android:name=".RemoteActivity" android:label="Мой ПК" android:exported="true">
+# один значок: главным становится экран KoHanPlay, трансляция открывается из него
+m = "app/src/main/AndroidManifest.xml"
+text = open(m, encoding="utf-8").read()
+text = re.sub(r'\s*<category android:name="android\.intent\.category\.(LEANBACK_)?LAUNCHER"\s*/>', "", text)
+text = text.replace("</application>", """    <activity android:name=".RemoteActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -34,3 +38,4 @@ sub("app/src/main/AndroidManifest.xml", "</application>", """    <activity andro
             </intent-filter>
         </activity>
     </application>""")
+open(m, "w", encoding="utf-8").write(text)

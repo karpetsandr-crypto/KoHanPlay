@@ -110,6 +110,7 @@ pub fn pc_fix(id: String, value: String) -> R<()> {
             }
             Ok(())
         }
+        "open" if value.starts_with("https://") => quiet("explorer", &[&value]).spawn().map(|_| ()).map_err(err),
         // драйвер не ставим сами: открываем официальный сайт
         "driver" => {
             let n = value.to_lowercase();

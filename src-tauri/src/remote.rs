@@ -4,6 +4,41 @@ use std::{io::{Read, Write}, net::{IpAddr, TcpListener, TcpStream, UdpSocket}, p
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
+static TUNNEL: Mutex<Option<std::process::Child>> = Mutex::new(None);
+static AWAY: Mutex<(String, String)> = Mutex::new((String::new(), String::new())); // адрес и сообщение
+
+pub fn tunnel_stop() {
+    if let Ok(mut t) = TUNNEL.lock() { if let Some(mut c) = t.take() { let _ = c.kill(); } }
+    if let Ok(mut a) = AWAY.lock() { *a = Default::default(); }
+}
+
+#[tauri::command]
+pub fn tunnel_start(handle: AppHandle) -> R<()> {
+    use std::io::{BufRead, BufReader};
+    tunnel_stop();
+    let exe = handle.path().resource_dir().map_err(err)?.join("bin/tunnel.exe");
+    let dir = handle.path().app_data_dir().map_err(err)?.join("tailscale");
+    let mut cmd = Command::new(exe);
+    cmd.arg(dir).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
+    let mut child = cmd.spawn().map_err(err)?;
+    let out = child.stdout.take().ok_or("Нет вывода")?;
+    *TUNNEL.lock().map_err(err)? = Some(child);
+    thread::spawn(move || for line in BufReader::new(out).lines().map_while(Result::ok) {
+        let Ok(mut a) = AWAY.lock() else { break };
+        if let Some(url) = line.strip_prefix("READY ") { *a = (url.into(), String::new()); }
+        else if line.contains("https://") || line.starts_with("ERROR") { a.1 = line; }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn tunnel_stop_cmd() { tunnel_stop() }
+
+#[tauri::command]
+pub fn tunnel_info() -> (String, String) { AWAY.lock().map(|a| a.clone()).unwrap_or_default() }
+
 static PAIR: Mutex<(u32, u8)> = Mutex::new((0, 0)); // код и число ошибок
 
 fn random() -> u64 { let mut b = [0u8; 8]; let _ = getrandom::getrandom(&mut b); u64::from_le_bytes(b) }
@@ -24,18 +59,22 @@ fn local(ip: IpAddr) -> bool {
     }
 }
 
+// 8765: домашняя сеть; 8766: только для туннеля из интернета (без привязки новых телефонов)
 pub fn serve(handle: AppHandle) {
-    let Ok(listener) = TcpListener::bind("0.0.0.0:8765") else { return };
-    thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            if !stream.peer_addr().is_ok_and(|a| local(a.ip())) { continue; }
-            let handle = handle.clone();
-            thread::spawn(move || { let _ = answer(handle, stream); });
-        }
-    });
+    for (address, internet) in [("0.0.0.0:8765", false), ("127.0.0.1:8766", true)] {
+        let Ok(listener) = TcpListener::bind(address) else { continue };
+        let handle = handle.clone();
+        thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                if !stream.peer_addr().is_ok_and(|a| local(a.ip())) { continue; }
+                let handle = handle.clone();
+                thread::spawn(move || { let _ = answer(handle, stream, internet); });
+            }
+        });
+    }
 }
 
-fn answer(handle: AppHandle, mut s: TcpStream) -> std::io::Result<()> {
+fn answer(handle: AppHandle, mut s: TcpStream, internet: bool) -> std::io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut data = Vec::new();
     let mut buf = [0u8; 2048];
@@ -54,17 +93,18 @@ fn answer(handle: AppHandle, mut s: TcpStream) -> std::io::Result<()> {
     let (kind, out) = if get(&app, "remote") != "1" {
         ("text/plain", "Управление выключено в KoHanPlay".to_string())
     } else if data.starts_with(b"POST /api") {
-        ("application/json", api(&handle, serde_json::from_str(&body).unwrap_or(Value::Null)).unwrap_or_else(|e| json!({ "error": e })).to_string())
+        ("application/json", api(&handle, serde_json::from_str(&body).unwrap_or(Value::Null), internet).unwrap_or_else(|e| json!({ "error": e })).to_string())
     } else {
         ("text/html", include_str!("remote.html").to_string())
     };
     write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len())
 }
 
-fn api(handle: &AppHandle, q: Value) -> R<Value> {
+fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
     let app = handle.state::<App>();
     let cmd = q["cmd"].as_str().unwrap_or("");
     if cmd == "pair" {
+        if internet { return Err("Первое подключение делается дома, в своей сети".into()); }
         let mut p = PAIR.lock().map_err(err)?;
         if p.0 != 0 && q["code"].as_str() == Some(p.0.to_string().as_str()) {
             let mut token = get(&app, "token");
@@ -82,7 +122,7 @@ fn api(handle: &AppHandle, q: Value) -> R<Value> {
     match cmd {
         "state" => {
             let games: Vec<Value> = crate::list(handle.state())?.into_iter().map(|g| json!({ "id": g.0, "name": g.1, "running": g.7 })).collect();
-            Ok(json!({ "stats": crate::stats(handle.clone(), handle.state())?, "games": games }))
+            Ok(json!({ "stats": crate::stats(handle.clone(), handle.state())?, "games": games, "away": tunnel_info().0 }))
         }
         "cover" => Ok(json!({ "src": crate::cover(handle.clone(), handle.state(), id)? })),
         "play" => crate::play(handle.clone(), handle.state(), id).map(|_| json!({})),
@@ -109,7 +149,7 @@ pub fn remote_info(app: State<App>) -> R<(bool, String, u32)> {
 // выключение сбрасывает привязку всех телефонов
 #[tauri::command]
 pub fn remote_enable(app: State<App>, on: bool) -> R<()> {
-    if !on { set(&app, "token", "")?; }
+    if !on { set(&app, "token", "")?; tunnel_stop(); }
     set(&app, "remote", if on { "1" } else { "0" })
 }
 

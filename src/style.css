@@ -112,3 +112,18 @@ main{overflow:auto}
 textarea{font:inherit;background:#0e0f2b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
 li{margin-left:20px;line-height:1.8}
 @media(max-width:900px){.app{grid-template-columns:180px minmax(0,1fr)}.split{grid-template-columns:1fr}}
+
+/* 0.9: гибкая раскладка и палитра из набора ассетов */
+:root{--bg:#080818;--panel:#131130d9;--magenta:#b73eff;--violet:#7a1ee8;--cyan:#26caff;--ok:#39dc99;--warn:#ffbe40;--line:#8a5cff55}
+.app{grid-template-columns:clamp(180px,16vw,240px) minmax(0,1fr) clamp(230px,21vw,330px)}
+.panel{border-radius:18px;background:linear-gradient(160deg,#1a1545d9,#0e0d28e6);box-shadow:inset 0 1px 0 #ffffff10}
+nav{background:linear-gradient(180deg,#100d2e,#090818)}
+nav button[aria-current]{background:linear-gradient(90deg,#7a1ee8aa,#7a1ee822);border-color:var(--magenta)}
+.hero{min-height:clamp(200px,34vh,380px);align-content:center}.hero h1{font-size:clamp(32px,4.2vw,68px)}
+.grid,.grid.row{grid-template-columns:repeat(auto-fill,minmax(clamp(110px,11vw,190px),1fr))}
+.grid.row{grid-auto-rows:0;grid-template-rows:auto;overflow:hidden;row-gap:0}
+.cover{border-radius:14px;transition:transform .15s}article:hover .cover{transform:translateY(-3px)}
+.quick button{border-radius:16px;min-height:76px}
+.ring{width:clamp(78px,7vw,120px)}
+@media(max-width:1150px){.app{grid-template-columns:68px minmax(0,1fr) 230px}nav{padding:12px 8px}nav button{justify-content:center;font-size:0;gap:0;padding:12px 0}.brand span{display:none}.brand img{width:44px}.split{grid-template-columns:1fr}}
+@media(max-width:860px){.app{grid-template-columns:60px minmax(0,1fr)}aside{display:none}.hero img{display:none}}

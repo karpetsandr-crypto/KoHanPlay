@@ -45,7 +45,7 @@ function Pc() {
 
 // интерфейс нарисован под 1280×760 и масштабируется под размер окна
 function useZoom() {
-  const [mode, setMode] = useState(() => { try { return localStorage.getItem("zoom") ?? "auto"; } catch { return "auto"; } });
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem("zoom2") ?? "1"; } catch { return "auto"; } });
   const [size, setSize] = useState([innerWidth, innerHeight]);
   useEffect(() => {
     const f = () => setSize([innerWidth, innerHeight]);
@@ -53,7 +53,7 @@ function useZoom() {
     return () => removeEventListener("resize", f);
   }, []);
   const zoom = mode === "auto" ? Math.min(1.6, Math.max(0.75, Math.min(size[0] / 1280, size[1] / 760))) : +mode;
-  const change = (m: string) => { setMode(m); localStorage.setItem("zoom", m); };
+  const change = (m: string) => { setMode(m); localStorage.setItem("zoom2", m); };
   return { mode, zoom, change };
 }
 
@@ -68,6 +68,7 @@ function App() {
   };
   const [tab, setTab] = useState("general");
   const win = getCurrentWindow();
+  useEffect(() => { if (localStorage.getItem("away") === "1") invoke("tunnel_start").catch(() => {}); }, []);
   useEffect(() => {
     const c = load();
     invoke("overlay_config", { key: c.key, corner: c.corner }).catch((e) => setStatus(String(e)));
@@ -114,9 +115,9 @@ function App() {
             <label className="check"><input type="checkbox" checked={compact} onChange={(e) => toggle("compact", e.target.checked, setCompact)} />Компактный режим</label>
             </>}
             <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
-            {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="auto">Авто</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
+            {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             <Extra tab={tab} />
-            <p>Версия 0.8.0</p>
+            <p>Версия 0.9.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -133,7 +134,7 @@ function App() {
         <LastSession />
       </aside>
       <footer>
-        <span>{status}</span><span>Версия 0.8.0</span>
+        <span>{status}</span><span>Версия 0.9.0</span>
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

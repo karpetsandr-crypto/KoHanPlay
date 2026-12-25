@@ -386,7 +386,7 @@ fn main() {
             let open = |app: &AppHandle| if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); };
             let mut tray = TrayIconBuilder::new().menu(&Menu::with_items(a, &[&show, &quit])?).tooltip("KoHanPlay")
                 .show_menu_on_left_click(false)
-                .on_menu_event(move |app, e| if e.id.as_ref() == "quit" { fps::stop(); app.exit(0) } else { open(app) })
+                .on_menu_event(move |app, e| if e.id.as_ref() == "quit" { fps::stop(); remote::tunnel_stop(); app.exit(0) } else { open(app) })
                 .on_tray_icon_event(move |t, e| if matches!(e, TrayIconEvent::DoubleClick { .. }) { open(t.app_handle()) });
             if let Some(icon) = a.default_window_icon() { tray = tray.icon(icon.clone()); }
             tray.build(a)?;
@@ -396,7 +396,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

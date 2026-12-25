@@ -89,4 +89,5 @@ pub fn allow_fps() -> R<()> {
 pub fn before_update(handle: AppHandle) {
     if let Some(w) = handle.get_webview_window("overlay") { let _ = w.hide(); }
     crate::fps::stop();
+    crate::remote::tunnel_stop();
 }
