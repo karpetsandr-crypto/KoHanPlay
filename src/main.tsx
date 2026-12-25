@@ -6,7 +6,7 @@ import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Puzzle, BarChart3, 
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Monitor, Overlay, useGpu } from "./Monitor";
-import { Extra } from "./Settings";
+import { Extra } from "./Extra";
 import { load, warnings } from "./settings";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { Optimize } from "./Optimize";
