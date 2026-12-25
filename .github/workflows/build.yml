@@ -19,6 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
+      - name: PresentMon (FPS)
+        shell: bash
+        run: |
+          mkdir -p src-tauri/bin
+          curl -fsSL -o src-tauri/bin/PresentMon.exe https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe
+          echo "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a *src-tauri/bin/PresentMon.exe" | sha256sum -c
       - run: npm install
       - name: Настройка обновлений
         shell: bash
