@@ -74,10 +74,15 @@ public class RemoteActivity extends Activity {
     @JavascriptInterface public void stream() { startActivity(new Intent(this, PcView.class)); }
 
     @JavascriptInterface
-    public void apply(String url, String mode) {
+    public void apply(String url, String away, String mode) {
         final String full = url.startsWith("http") || url.isEmpty() ? url : "http://" + url;
-        prefs.edit().putString("url", full).putString("mode", mode).apply();
-        runOnUiThread(() -> connect());
+        final String far = away.startsWith("http") || away.isEmpty() ? away : "https://" + away;
+        prefs.edit().putString("url", full).putString("away", far).putString("mode", mode).apply();
+        runOnUiThread(() -> {
+            if (mode.equals("away") && far.isEmpty())
+                android.widget.Toast.makeText(this, "Нет внешнего адреса. Включите доступ из интернета в лаунчере и впишите адрес https://…ts.net", android.widget.Toast.LENGTH_LONG).show();
+            connect();
+        });
     }
 
     @JavascriptInterface
@@ -87,9 +92,11 @@ public class RemoteActivity extends Activity {
             waiting = false;
             web.stopLoading();
             String home = get("url").replaceAll("[\"<>&]", "");
+            String far = get("away").replaceAll("[\"<>&]", "");
             show("<h2>KoHanPlay</h2><p>Адрес из раздела Remote. Первый раз подключайтесь по домашнему Wi-Fi.</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
+                + "<p>Адрес для чужой сети (из лаунчера, «Готово: https://…»)</p><input id='a' value=\"" + far + "\" placeholder='https://kohanplay.….ts.net'>"
                 + "<select id='m'><option value='auto'>Авто</option><option value='home'>Своя сеть</option><option value='away'>Чужая сеть</option></select>"
-                + "<button onclick='Android.apply(u.value.trim(),m.value)'>Подключиться</button><button onclick='Android.stream()'>Только трансляция</button>"
+                + "<button onclick='Android.apply(u.value.trim(),a.value.trim(),m.value)'>Подключиться</button><button onclick='Android.stream()'>Только трансляция</button>"
                 + "<script>m.value='" + mode() + "'</script>");
         });
     }
