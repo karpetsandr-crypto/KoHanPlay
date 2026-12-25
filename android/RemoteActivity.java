@@ -10,6 +10,8 @@ public class RemoteActivity extends Activity {
     private WebView web;
     private SharedPreferences prefs;
     private boolean triedAway;
+    private boolean waiting;
+    private int attempt;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -21,11 +23,13 @@ public class RemoteActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView v, String url) {
+                if (url.startsWith("http")) waiting = false;
+            }
+
+            @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (!r.isForMainFrame()) return;
-                String away = get("away");
-                if (mode().equals("auto") && !triedAway && !away.isEmpty()) { triedAway = true; v.loadUrl(away); }
-                else settings();
+                if (r.isForMainFrame() && waiting) failed();
             }
         });
         web.addJavascriptInterface(this, "Android");
@@ -39,7 +43,29 @@ public class RemoteActivity extends Activity {
     private void connect() {
         triedAway = false;
         String url = mode().equals("away") ? get("away") : get("url");
-        if (url.isEmpty()) settings(); else web.loadUrl(url);
+        if (url.isEmpty()) settings(); else open(url);
+    }
+
+    // пока идёт подключение, на экране есть надпись и кнопка настроек
+    private void open(final String url) {
+        final int current = ++attempt;
+        waiting = false;
+        web.stopLoading();
+        show("<h2>KoHanPlay</h2><p>Подключаюсь к ПК…</p><button onclick='Android.settings()'>Настройки подключения</button>");
+        web.postDelayed(() -> { if (current == attempt) { waiting = true; web.loadUrl(url); } }, 500);
+        web.postDelayed(() -> { if (current == attempt && waiting) failed(); }, 8000);
+    }
+
+    private void failed() {
+        waiting = false;
+        String away = get("away");
+        if (mode().equals("auto") && !triedAway && !away.isEmpty()) { triedAway = true; open(away); }
+        else settings();
+    }
+
+    private void show(String body) {
+        String style = "<meta name='viewport' content='width=device-width,initial-scale=1'><style>body{background:#080818;color:#ece9ff;font:16px sans-serif;padding:24px}h2{color:#b73eff}input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:14px;margin:8px 0;border-radius:14px;border:1px solid #8a5cff;background:#1a1545;color:#fff}button{background:#7a1ee8}</style>";
+        web.loadDataWithBaseURL(null, style + body, "text/html", "utf-8", null);
     }
 
     @JavascriptInterface public String token() { return get("token"); }
@@ -57,13 +83,14 @@ public class RemoteActivity extends Activity {
     @JavascriptInterface
     public void settings() {
         runOnUiThread(() -> {
+            attempt++;
+            waiting = false;
+            web.stopLoading();
             String home = get("url").replaceAll("[\"<>&]", "");
-            String page = "<meta name='viewport' content='width=device-width,initial-scale=1'><style>body{background:#080818;color:#ece9ff;font:16px sans-serif;padding:24px}h2{color:#b73eff}input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:14px;margin:8px 0;border-radius:14px;border:1px solid #8a5cff;background:#1a1545;color:#fff}button{background:#7a1ee8}</style>"
-                + "<h2>KoHanPlay</h2><p>Адрес дома из раздела Remote</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
+            show("<h2>KoHanPlay</h2><p>Адрес из раздела Remote. Первый раз подключайтесь по домашнему Wi-Fi.</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
                 + "<select id='m'><option value='auto'>Авто</option><option value='home'>Своя сеть</option><option value='away'>Чужая сеть</option></select>"
                 + "<button onclick='Android.apply(u.value.trim(),m.value)'>Подключиться</button><button onclick='Android.stream()'>Только трансляция</button>"
-                + "<script>m.value='" + mode() + "'</script>";
-            web.loadDataWithBaseURL(null, page, "text/html", "utf-8", null);
+                + "<script>m.value='" + mode() + "'</script>");
         });
     }
 }
