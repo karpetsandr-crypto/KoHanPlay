@@ -25,7 +25,7 @@ jobs:
         with: { distribution: temurin, java-version: 25 }
       - name: Название и значки
         run: |
-          pip install pillow==11.0.0
+          pip install --only-binary=:all: "pillow>=12,<13"
           cd ml && python3 ../android/brand.py ../android/icon.png
       - name: Сборка
         run: cd ml && ./gradlew assembleNonRootRelease
