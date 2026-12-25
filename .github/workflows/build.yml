@@ -25,6 +25,13 @@ jobs:
           mkdir -p src-tauri/bin
           curl -fsSL -o src-tauri/bin/PresentMon.exe https://github.com/GameTechDev/PresentMon/releases/download/v2.6.1/PresentMon-2.6.1-x64.exe
           echo "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a *src-tauri/bin/PresentMon.exe" | sha256sum -c
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - name: Доступ из интернета
+        shell: bash
+        run: |
+          cd tunnel && go mod init kohanplay/tunnel && go get tailscale.com@latest && go mod tidy
+          go build -ldflags "-s -w" -o ../src-tauri/bin/tunnel.exe .
       - run: npm install
       - name: Настройка обновлений
         shell: bash
