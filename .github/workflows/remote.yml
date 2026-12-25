@@ -1,0 +1,49 @@
+name: KoHanPlay Remote (Android)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/remote.yml"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      KEYPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: moonlight-stream/moonlight-android
+          ref: 4a73faff34d4e6850c12a9a2dbf23274de2b6876
+          submodules: recursive
+          path: ml
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - name: Название и значки
+        run: |
+          pip install pillow==11.0.0
+          cd ml && python3 ../android/brand.py ../android/icon.png
+      - name: Сборка
+        run: cd ml && ./gradlew assembleNonRootRelease
+      - name: Подпись
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > key.jks
+          else
+            echo "::warning::Ключа нет, подписываю временным. Следующую версию придётся ставить после удаления этой."
+            export KEYPASS=temporary123
+            keytool -genkeypair -keystore key.jks -alias kohan -keyalg RSA -keysize 2048 -validity 10000 -storepass "$KEYPASS" -keypass "$KEYPASS" -dname CN=KoHanPlay
+          fi
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(find ml/app/build/outputs/apk/nonRoot/release -name '*.apk' | head -1)
+          "$TOOLS/apksigner" sign --ks key.jks --ks-pass env:KEYPASS --out KoHanPlay-Remote.apk "$APK"
+          rm key.jks
+      - name: Публикация
+        run: |
+          gh release create remote KoHanPlay-Remote.apk --latest=false --title "KoHanPlay Remote для Android" \
+            --notes "На основе Moonlight for Android (GPL-3.0): https://github.com/moonlight-stream/moonlight-android. Изменения: папка android этого репозитория." \
+            || gh release upload remote KoHanPlay-Remote.apk --clobber
