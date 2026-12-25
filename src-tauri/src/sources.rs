@@ -61,3 +61,13 @@ pub fn online_cover(name: &str) -> Option<Vec<u8>> {
     std::io::Read::read_to_end(&mut r.into_reader(), &mut out).ok()?;
     Some(out)
 }
+
+// похоже ли на игру: файлы движка или Steam рядом, либо очень крупная папка с ресурсами
+pub fn likely(dir: &Path, depth: u8) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
+        let n = e.file_name().to_string_lossy().to_lowercase();
+        let marker = matches!(n.as_str(), "unityplayer.dll" | "steam_api.dll" | "steam_api64.dll" | "steam_emu.ini" | "galaxy64.dll" | "engine" | "binkw64.dll" | "bink2w64.dll")
+            || [".pak", ".vpk", ".forge", ".rpf", ".ucas", ".bk2"].iter().any(|x| n.ends_with(x));
+        marker || (depth > 0 && e.path().is_dir() && likely(&e.path(), depth - 1))
+    })
+}

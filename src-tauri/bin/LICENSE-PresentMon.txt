@@ -1,0 +1,2 @@
+PresentMon (c) Intel Corporation, MIT License.
+https://github.com/GameTechDev/PresentMon/blob/main/LICENSE.txt

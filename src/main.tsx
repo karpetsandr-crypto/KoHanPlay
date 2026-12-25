@@ -5,36 +5,84 @@ import { check, Update } from "@tauri-apps/plugin-updater";
 import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Puzzle, BarChart3, Minus, Square, X } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { Monitor, Overlay, useGpu } from "./Monitor";
+import { Extra } from "./Settings";
+import { load, warnings } from "./settings";
+import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { Optimize } from "./Optimize";
 import { Library } from "./Library";
 
-const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["settings", Settings, "Настройки"]] as const;
-const soon = [[Cpu, "Оптимизация"], [Bot, "Gaming AI"], [Activity, "Мониторинг"], [Wifi, "Remote Gaming"], [Puzzle, "Моды"], [BarChart3, "Статистика"]] as const;
+const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
 type Page = (typeof menu)[number][0];
 
 const stored = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
 
+function LastSession() {
+  const [r, setR] = useState<[string, string] | null>(null);
+  useEffect(() => { const load = () => invoke<[string, string][]>("reports").then((v) => setR(v[0] ?? null)).catch(() => {}); load(); const i = setInterval(load, 10000); return () => clearInterval(i); }, []);
+  return <section className="panel"><h2>Последний сеанс</h2>{r ? <p><strong>{r[0]}</strong><br />{r[1]}</p> : <p>Появится после первой игры.</p>}</section>;
+}
+
 function Pc() {
   const [v, setV] = useState<(number | null)[]>([]);
+  const gpu = useGpu();
+  const [load, setLoad] = useState<number[]>([]);
+  useEffect(() => { if (v.length) setLoad((h) => [...h.slice(-39), v[2] ?? v[0] ?? 0]); }, [v]);
   useEffect(() => { const load = () => invoke<(number | null)[]>("stats").then(setV).catch(() => {}); load(); const i = setInterval(load, 2000); return () => clearInterval(i); }, []);
   return (
     <section className="panel"><h2>Ваш ПК</h2>
-      <div className="rings">{["CPU", "RAM", "GPU", "VRAM"].map((n, i) => (
+      <div className="rings">{["CPU", "RAM", "GPU", "VRAM"].map((n, i) => v[i] != null && (
         <div key={n} className={`ring r${i}`} style={{ "--v": v[i] ?? 0 } as React.CSSProperties}><span>{n}<strong>{v[i] ?? "—"}{v[i] != null && "%"}</strong></span></div>
       ))}</div>
-      <p>Температура GPU: <strong>{v[4] ?? "—"} °C</strong><br />Мощность GPU: <strong>{v[5] ?? "—"} Вт</strong></p>
+      <svg className="spark" viewBox="0 0 39 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={load.map((y, x) => `${x},${100 - y}`).join(" ")} /></svg>
+      {gpu && <p>{gpu}</p>}
+      {v[4] != null && <p>Температура GPU: <strong>{v[4]} °C</strong></p>}
+      {v[5] != null && <p>Мощность GPU: <strong>{v[5]} Вт</strong></p>}
     </section>
   );
 }
 
+// интерфейс нарисован под 1280×760 и масштабируется под размер окна
+function useZoom() {
+  const [mode, setMode] = useState(() => { try { return localStorage.getItem("zoom") ?? "auto"; } catch { return "auto"; } });
+  const [size, setSize] = useState([innerWidth, innerHeight]);
+  useEffect(() => {
+    const f = () => setSize([innerWidth, innerHeight]);
+    addEventListener("resize", f);
+    return () => removeEventListener("resize", f);
+  }, []);
+  const zoom = mode === "auto" ? Math.min(1.6, Math.max(0.75, Math.min(size[0] / 1280, size[1] / 760))) : +mode;
+  const change = (m: string) => { setMode(m); localStorage.setItem("zoom", m); };
+  return { mode, zoom, change };
+}
+
 function App() {
+  const { mode, zoom, change } = useZoom();
   const [update, setUpdate] = useState<Update | null>(null);
   const [status, setStatus] = useState("Готово к работе");
   useEffect(() => { check().then(setUpdate).catch(() => setStatus("Не удалось проверить обновления")); }, []);
   const install = async () => {
     setStatus("Скачиваю обновление…");
-    try { await update!.downloadAndInstall(); } catch (e) { setStatus(`Обновление не установилось: ${e}`); }
+    try { await invoke("before_update"); await update!.downloadAndInstall(); } catch (e) { setStatus(`Обновление не установилось: ${e}`); }
   };
+  const [tab, setTab] = useState("general");
   const win = getCurrentWindow();
+  useEffect(() => {
+    const c = load();
+    invoke("overlay_config", { key: c.key, corner: c.corner }).catch((e) => setStatus(String(e)));
+    let last = 0;
+    const i = setInterval(async () => {
+      try {
+        const w = warnings(await invoke<(number | null)[]>("stats"), load());
+        setStatus(w[0] ?? "Готово к работе");
+        if (w.length && Date.now() - last > 300000) {
+          last = Date.now();
+          if ((await isPermissionGranted()) || (await requestPermission()) === "granted") sendNotification({ title: "KoHanPlay", body: w.join(". ") });
+        }
+      } catch { /* следующий замер */ }
+    }, 3000);
+    return () => clearInterval(i);
+  }, []);
   const [page, setPage] = useState<Page>("home");
   const [calm, setCalm] = useState(() => stored("calm"));
   const [compact, setCompact] = useState(() => stored("compact"));
@@ -43,14 +91,12 @@ function App() {
     try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* настройка действует до перезапуска */ }
   };
   return (
-    <div className={`app${calm ? " calm" : ""}${compact ? " compact" : ""}`}>
+    <div className={`app${calm ? " calm" : ""}${compact ? " compact" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
           <button key={id} aria-current={id === page ? "page" : undefined} onClick={() => setPage(id)}><Icon size={20} />{label}</button>
         ))}
-        <p className="soon">Скоро</p>
-        {soon.map(([Icon, s]) => <button key={s} disabled><Icon size={16} />{s}</button>)}
       </nav>
       <div className="top" data-tauri-drag-region>
         <button aria-label="Свернуть" onClick={() => win.minimize()}><Minus size={16} /></button>
@@ -61,23 +107,35 @@ function App() {
         {page === "settings" ? (
           <section className="panel">
             <h2>Настройки</h2>
+            <div className="bar">{[["general", "Общие"], ["overlay", "Оверлей"], ["library", "Библиотека"]].map(([k, n]) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
+            {tab === "general" && <>
             <label className="check"><input type="checkbox" checked={calm} onChange={(e) => toggle("calm", e.target.checked, setCalm)} />Отключить свечение и анимации</label>
             <label className="check"><input type="checkbox" checked={compact} onChange={(e) => toggle("compact", e.target.checked, setCompact)} />Компактный режим</label>
-            <p>Версия 0.4.0</p>
+            </>}
+            <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
+            {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="auto">Авто</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
+            <Extra tab={tab} />
+            <p>Версия 0.7.0</p>
           </section>
+        ) : page === "optimize" ? (
+          <Optimize />
+        ) : page === "monitor" ? (
+          <Monitor />
         ) : (
           <Library key={page} home={page === "home"} all={() => setPage("library")} />
         )}
       </main>
       <aside>
         <Pc />
-        <section className="panel ai"><h2>Gaming AI</h2><img src="/bot.jpg" alt="" /><p>Советы по настройкам и прохождению появятся в следующей версии.</p></section>
+        <LastSession />
       </aside>
       <footer>
-        <span>{status}</span><span>Версия 0.4.0</span>
+        <span>{status}</span><span>Версия 0.7.0</span>
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const overlay = location.search.includes("overlay");
+if (overlay) document.documentElement.classList.add("ov");
+createRoot(document.getElementById("root")!).render(overlay ? <Overlay /> : <App />);

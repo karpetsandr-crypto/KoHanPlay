@@ -48,6 +48,16 @@ pub fn games(root: &Path) -> Vec<(String, String)> {
     out
 }
 
+pub fn dir(root: &Path, id: &str) -> Option<PathBuf> {
+    let vdf = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")).unwrap_or_default();
+    let mut libs: Vec<PathBuf> = values(&vdf, "path").into_iter().map(PathBuf::from).collect();
+    libs.push(root.to_path_buf());
+    libs.iter().find_map(|l| {
+        let t = fs::read_to_string(l.join(format!("steamapps/appmanifest_{id}.acf"))).ok()?;
+        Some(l.join("steamapps/common").join(values(&t, "installdir").pop()?))
+    })
+}
+
 fn find(dir: &Path, depth: u8) -> Option<PathBuf> {
     let direct = dir.join("library_600x900.jpg");
     if direct.is_file() { return Some(direct); }

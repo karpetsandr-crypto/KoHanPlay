@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { t } from "./ru";
+import { Plus, Search, FolderOpen, Monitor, Play, Star, Settings2, CheckSquare } from "lucide-react";
 
 type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
+type Edit = { id: number; name: string; args: string; fav: boolean; admin: boolean; cover: string | null };
+type Found = [name: string, target: string, dir: string, likely: boolean];
 
 const time = (s: number) => (s < 60 ? "ещё не играли" : s < 3600 ? `${Math.floor(s / 60)} мин` : `${(s / 3600).toFixed(1)} ч`);
+const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : "С диска");
+const filters = ["Все", "Steam", "Epic", "С диска", "Избранное"];
 
 function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -16,7 +20,13 @@ function Cover({ id, name, version }: { id: number; name: string; version: numbe
 export function Library({ home, all }: { home: boolean; all: () => void }) {
   const [games, setGames] = useState<Game[]>([]);
   const [query, setQuery] = useState("");
-  const [edit, setEdit] = useState<{ id: number; name: string; args: string; fav: boolean; admin: boolean; cover: string | null; sure: boolean } | null>(null);
+  const [filter, setFilter] = useState("Все");
+  const [sort, setSort] = useState("recent");
+  const [selected, setSelected] = useState<number | null>(null);
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [marked, setMarked] = useState<number[] | null>(null);
+  const [found, setFound] = useState<(Found & { on?: boolean })[] | null>(null);
+  const [checks, setChecks] = useState<boolean[]>([]);
   const [message, setMessage] = useState("");
   const [version, setVersion] = useState(0);
 
@@ -26,7 +36,7 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
     try { setMessage(""); const r = await invoke(cmd, args); await load(); return r; }
     catch (e) { setMessage(String(e)); }
   };
-
+  const play = (id: number) => { setSelected(id); run("play", { id }); };
   const addExe = async () => {
     const path = await open({ filters: [{ name: "Программы", extensions: ["exe"] }] });
     if (path) run("add", { path });
@@ -39,35 +49,55 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
     const path = await open({ directory: true });
     if (!path) return;
     setMessage("Ищу игры…");
-    const n = await run("scan_folder", { path });
-    if (n !== undefined) setMessage(`Добавлено игр: ${n}. Лишнее можно убрать через ⋯`);
+    const list = (await run("preview_folder", { path })) as Found[] | undefined;
+    if (!list) return;
+    if (!list.length) return setMessage("Новых игр не найдено");
+    list.sort((a, b) => Number(b[3]) - Number(a[3]));
+    setFound(list);
+    setChecks(list.map((g) => g[3]));
+  };
+  const addFound = async () => {
+    await run("add_many", { list: found!.filter((_, i) => checks[i]).map((g) => [g[0], g[1], g[2]]) });
+    setFound(null);
+  };
+  const removeMarked = async () => {
+    for (const id of marked!) await run("remove", { id });
+    setMarked(null);
   };
   const pickCover = async () => {
     const cover = await open({ filters: [{ name: "Картинки", extensions: ["jpg", "jpeg", "png"] }] });
     if (cover && edit) setEdit({ ...edit, cover });
   };
 
-  const found = games.filter((g) => g[1].toLowerCase().includes(query.toLowerCase()));
-  const shown = home && !query ? found.slice(0, 6) : found;
-  const last = games.reduce<Game | undefined>((a, g) => (!a || g[6] > a[6] ? g : a), undefined);
+  const recent = [...games].sort((a, b) => b[6] - a[6]);
+  const current = games.find((g) => g[0] === selected) ?? recent[0];
+  let shown = games.filter((g) => g[1].toLowerCase().includes(query.toLowerCase()));
+  if (!home && filter !== "Все") shown = shown.filter((g) => (filter === "Избранное" ? g[4] : source(g[3]) === filter));
+  shown = [...shown].sort((a, b) => (sort === "name" ? a[1].localeCompare(b[1]) : sort === "time" ? b[5] - a[5] : b[6] - a[6]));
+  if (home && !query) shown = shown.slice(0, 6);
+  const openEdit = (g: Game) => setEdit({ id: g[0], name: g[1], args: g[2], fav: g[4], admin: g[8], cover: null });
 
   return (
     <>
-      {!home && <div className="bar">
-        <input className="search" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button className="act" onClick={addExe}>Добавить игру</button>
-        <button className="act" onClick={scan}>Steam, Epic, GOG</button>
-          <button className="act" onClick={scanFolder}>Папка с играми</button>
-      </div>}
+      <input className="search" aria-label="Поиск игр" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {message && <p role="status">{message}</p>}
       {home && (
         <header className="hero">
           <h1>KoHan<b>Play</b></h1>
           <p>Играйте. Оптимизируйте. Наслаждайтесь.</p>
-          {last && <button className="primary" disabled={last[7]} onClick={() => run("play", { id: last[0] })}>▶ {last[7] ? "Запущена: " : "Запустить "}{last[1]}</button>}
+          {current && <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена: " : "Запустить "}{current[1]}</button>}
+          <div className="dots">{recent.slice(0, 5).map((g) => <button key={g[0]} aria-label={g[1]} title={g[1]} aria-pressed={g[0] === current?.[0]} onClick={() => setSelected(g[0])} />)}</div>
           <img src="/girl.jpg" alt="" />
         </header>
       )}
-      {message && <p role="status">{message}</p>}
+      {found && (
+        <section className="panel">
+          <h2>Что добавить?</h2>
+          <p>Галочками отмечено то, что похоже на игры. Проверьте список.</p>
+          <div className="found">{found.map((g, i) => <label className="check" key={g[1]} title={g[1]}><input type="checkbox" checked={checks[i] ?? false} onChange={(e) => setChecks(checks.map((c, j) => (j === i ? e.target.checked : c)))} />{g[0]}</label>)}</div>
+          <div className="bar"><button className="primary" onClick={addFound}>Добавить отмеченные ({checks.filter(Boolean).length})</button><button onClick={() => setFound(null)}>Отмена</button></div>
+        </section>
+      )}
       {edit && (
         <div className="edit">
           <label>Название<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
@@ -75,43 +105,55 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
           <label className="check"><input type="checkbox" checked={edit.admin} onChange={(e) => setEdit({ ...edit, admin: e.target.checked })} />Запускать от администратора</label>
           <div className="bar">
             <button className="act" onClick={pickCover}>{edit.cover ? "Обложка выбрана" : "Выбрать обложку"}</button>
-            <button className="act" onClick={async () => { const { sure, ...g } = edit; await run("save", g); setVersion(version + 1); setEdit(null); }}>Сохранить</button>
+            <button className="act" onClick={async () => { await run("save", edit); setVersion(version + 1); setEdit(null); }}>Сохранить</button>
             <button onClick={() => setEdit(null)}>Отмена</button>
-            <button onClick={() => { if (!edit.sure) return setEdit({ ...edit, sure: true }); run("remove", { id: edit.id }); setEdit(null); }}>
-              {edit.sure ? "Точно убрать?" : "Убрать из библиотеки"}
-            </button>
+            <button onClick={() => { run("remove", { id: edit.id }); setEdit(null); }}>Убрать из библиотеки</button>
           </div>
         </div>
       )}
-      {home && (
-        <div className="quick">
-          <button onClick={addExe}>Добавить игру</button>
-          <button onClick={scan}>Steam, Epic, GOG</button>
-          <button className="act" onClick={scanFolder}>Папка с играми</button>
-          <button onClick={all}>Открыть библиотеку</button>
+      {!home && (
+        <div className="bar">
+          {filters.map((f) => <button key={f} className="chip" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
+          <select aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recent">Сначала недавние</option><option value="name">По названию</option><option value="time">По времени в игре</option></select>
+          <button className="chip" onClick={() => setMarked(marked ? null : [])}><CheckSquare size={16} /> {marked ? "Отмена" : "Выбрать"}</button>
+          {marked && marked.length > 0 && <button className="primary" onClick={removeMarked}>Убрать выбранные ({marked.length})</button>}
         </div>
       )}
-      {games.length === 0 ? (
-        <section className="empty"><img src="/emblem.png" alt="" /><h2>{t.empty}</h2><p>Добавьте игру или найдите игры Steam.</p></section>
-      ) : (
+      <div className={home || !current ? "" : "split"}>
         <section className="panel">
-          <div className="bar head"><h2>{home ? "Моя библиотека" : "Все игры"}</h2>{home && <button onClick={all}>Все игры ({games.length})</button>}</div>
-        <div className="grid">
-          {shown.map(([id, name, args, , fav, seconds, , running, admin]) => (
-            <article key={id}>
-              <Cover id={id} name={name} version={version} />
-              <h3 title={name}>{name}</h3>
-              <p>{time(seconds)}</p>
-              <div className="bar">
-                <button className="act" disabled={running} onClick={() => run("play", { id })}>{running ? "Запущена" : "Играть"}</button>
-                <button aria-label="Избранное" aria-pressed={fav} onClick={() => run("save", { id, name, args, fav: !fav, admin, cover: null })}>{fav ? "★" : "☆"}</button>
-                <button aria-label="Изменить" onClick={() => setEdit({ id, name, args, fav, admin, cover: null, sure: false })}>⋯</button>
-              </div>
-            </article>
-          ))}
-        </div>
+          <div className="bar head"><h2>{home ? "Моя библиотека" : "Игры"}</h2>{home && <button onClick={all}>Все игры ({games.length}) →</button>}</div>
+          {games.length === 0 && <p>Добавьте игру или найдите установленные.</p>}
+          <div className={home ? "grid row" : "grid"}>
+            {shown.map((g) => (
+              <article key={g[0]} className={marked?.includes(g[0]) || (!home && !marked && g[0] === current?.[0]) ? "on" : ""}>
+                <button className="tile" title={g[1]} onClick={() => (marked ? setMarked(marked.includes(g[0]) ? marked.filter((x) => x !== g[0]) : [...marked, g[0]]) : setSelected(g[0]))}>
+                  <Cover id={g[0]} name={g[1]} version={version} />
+                </button>
+                {!marked && <button className="go" aria-label={`Играть: ${g[1]}`} disabled={g[7]} onClick={() => play(g[0])}><Play size={16} /></button>}
+                <h3>{g[1]}</h3>
+              </article>
+            ))}
+          </div>
         </section>
-      )}
+        {!home && current && (
+          <section className="panel detail">
+            <Cover id={current[0]} name={current[1]} version={version} />
+            <h2>{current[1]}</h2>
+            <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена" : "Играть"}</button>
+            <p>Источник: {source(current[3])}<br />Всего в игре: {time(current[5])}</p>
+            <div className="bar">
+              <button className="chip" aria-pressed={current[4]} onClick={() => run("save", { id: current[0], name: current[1], args: current[2], fav: !current[4], admin: current[8], cover: null })}><Star size={16} /> Избранное</button>
+              <button className="chip" onClick={() => openEdit(current)}><Settings2 size={16} /> Настроить</button>
+            </div>
+          </section>
+        )}
+      </div>
+      <div className="quick">
+        <button onClick={addExe}><Plus />Добавить игру</button>
+        <button onClick={scan}><Search />Steam, Epic, GOG</button>
+        <button onClick={scanFolder}><FolderOpen />Папка с играми</button>
+        {home && <button onClick={() => invoke("toggle_overlay")}><Monitor />Оверлей</button>}
+      </div>
     </>
   );
 }

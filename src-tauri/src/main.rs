@@ -1,4 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod extra;
+mod fps;
+mod gpu;
+mod pc;
 mod sources;
 mod steam;
 
@@ -30,13 +34,16 @@ fn exec(app: &App, sql: &str, p: impl rusqlite::Params) -> R<usize> {
 #[tauri::command]
 fn add(app: State<App>, path: String) -> R<()> {
     let name = Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    exec(&app, "DELETE FROM ignored WHERE target=?1", [&path])?;
     exec(&app, "INSERT OR IGNORE INTO games(kind,target,name) VALUES('exe',?1,?2)", [&path, &name]).map(|_| ())
 }
 
 fn insert(app: &App, list: Vec<sources::Found>) -> R<usize> {
     let mut new = 0;
     for g in list {
-        new += exec(app, "INSERT OR IGNORE INTO games(kind,target,name,dir) VALUES(?1,?2,?3,?4)", params![g.kind, g.target, g.name, g.dir])?;
+        if ["redistributable", "proton", " sdk", "steamworks"].iter().any(|x| g.name.to_lowercase().contains(x)) { continue; }
+        // убранные пользователем не возвращаются при повторном поиске
+        new += exec(app, "INSERT OR IGNORE INTO games(kind,target,name,dir) SELECT ?1,?2,?3,?4 WHERE NOT EXISTS (SELECT 1 FROM ignored WHERE kind=?1 AND target=?2)", params![g.kind, g.target, g.name, g.dir])?;
     }
     Ok(new)
 }
@@ -51,9 +58,28 @@ fn scan(app: State<App>) -> R<usize> {
     insert(&app, list)
 }
 
+// список найденного в папке: (название, exe, папка, похоже на игру)
 #[tauri::command(async)]
-fn scan_folder(app: State<App>, path: String) -> R<usize> {
-    insert(&app, sources::folder(Path::new(&path)))
+fn preview_folder(app: State<App>, path: String) -> R<Vec<(String, String, String, bool)>> {
+    let db = app.db.lock().map_err(err)?;
+    let mut out = Vec::new();
+    for g in sources::folder(Path::new(&path)) {
+        let have: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM games WHERE target=?1)", [&g.target], |r| r.get(0)).map_err(err)?;
+        if !have {
+            let likely = sources::likely(Path::new(&g.dir), 3);
+            out.push((g.name, g.target, g.dir, likely));
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+fn add_many(app: State<App>, list: Vec<(String, String, String)>) -> R<()> {
+    for (name, target, dir) in list {
+        exec(&app, "DELETE FROM ignored WHERE target=?1", [&target])?;
+        exec(&app, "INSERT OR IGNORE INTO games(kind,target,name,dir) VALUES('exe',?1,?2,?3)", [&target, &name, &dir])?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -63,6 +89,7 @@ fn save(app: State<App>, id: i64, name: String, args: String, fav: bool, admin: 
 
 #[tauri::command]
 fn remove(app: State<App>, id: i64) -> R<()> {
+    exec(&app, "INSERT OR IGNORE INTO ignored SELECT kind,target FROM games WHERE id=?1", [id])?;
     exec(&app, "DELETE FROM games WHERE id=?1", [id]).map(|_| ())
 }
 
@@ -119,6 +146,36 @@ fn alive(dir: &str) -> bool {
 }
 
 #[tauri::command]
+fn toggle_overlay(handle: AppHandle) {
+    if let Some(w) = handle.get_webview_window("overlay") {
+        let _ = if w.is_visible().unwrap_or(false) { w.hide() } else { w.show() };
+    }
+}
+
+// заметка игры и последние сеансы (средний и минимальный FPS)
+#[tauri::command]
+fn sessions(app: State<App>, id: i64) -> R<(String, Vec<(i64, i64, i64)>)> {
+    let db = app.db.lock().map_err(err)?;
+    let note = db.query_row("SELECT note FROM games WHERE id=?1", [id], |r| r.get(0)).map_err(err)?;
+    let mut q = db.prepare("SELECT at,avg,low FROM sessions WHERE game=?1 ORDER BY at DESC LIMIT 5").map_err(err)?;
+    let rows = q.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(err)?.collect::<Result<_, _>>().map_err(err)?;
+    Ok((note, rows))
+}
+
+#[tauri::command]
+fn set_note(app: State<App>, id: i64, note: String) -> R<()> {
+    exec(&app, "UPDATE games SET note=?2 WHERE id=?1", params![id, note]).map(|_| ())
+}
+
+#[tauri::command]
+fn reports(app: State<App>) -> R<Vec<(String, String)>> {
+    let db = app.db.lock().map_err(err)?;
+    let mut q = db.prepare("SELECT name,report FROM games WHERE report<>'' ORDER BY last DESC LIMIT 5").map_err(err)?;
+    let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
+    rows.collect::<Result<_, _>>().map_err(err)
+}
+
+#[tauri::command]
 fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
     let (kind, target, args, _) = game(&app, id)?;
     let (mut dir, admin): (String, bool) = app.db.lock().map_err(err)?
@@ -128,6 +185,8 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
     }
     if !app.running.lock().map_err(err)?.insert(id) { return Err("Игра уже запущена".into()); }
 
+    let boost = pc::load_boost(&app);
+    let closed = pc::close(&boost);
     let started: R<()> = (|| {
         let mut cmd = match kind.as_str() {
             "steam" => {
@@ -161,9 +220,13 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
         }
     })();
     if let Err(e) = started {
+        for path in &closed { let _ = Command::new(path).spawn(); }
         app.running.lock().map_err(err)?.remove(&id);
         return Err(e);
     }
+
+    // игра сразу становится «последней», не дожидаясь выхода из неё
+    exec(&app, "UPDATE games SET last=unixepoch() WHERE id=?1", [id])?;
 
     thread::spawn(move || {
         let running = || if kind == "steam" { steam::running(&target) } else { alive(&dir) };
@@ -171,41 +234,107 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
         while !running() && wait.elapsed() < Duration::from_secs(300) { thread::sleep(Duration::from_secs(3)); }
         let start = Instant::now();
         let mut seen = false;
+        // сумма и число замеров GPU, CPU, FPS; максимум температуры
+        let (mut sum, mut count, mut hot) = ([0u64; 3], [0u64; 3], 0);
+        let mut low = u32::MAX;
         // пауза до 15 с не считается выходом: лаунчер игры может сменять процессы
         let mut last = start;
         while last.elapsed() < Duration::from_secs(15) {
-            if running() { seen = true; last = Instant::now(); }
+            if running() {
+                seen = true;
+                last = Instant::now();
+                if let Ok(v) = sample(&handle.state::<App>()) {
+                    for (i, x) in [v[2], Some(v[0].unwrap_or(0)), v[6]].into_iter().enumerate() {
+                        if let Some(x) = x { sum[i] += x as u64; count[i] += 1; }
+                    }
+                    hot = hot.max(v[4].unwrap_or(0));
+                    low = low.min(v[6].unwrap_or(u32::MAX));
+                }
+            }
             thread::sleep(Duration::from_secs(3));
         }
         let app = handle.state::<App>();
         if seen {
             let _ = exec(&app, "UPDATE games SET seconds=seconds+?2, last=unixepoch() WHERE id=?1", params![id, (last - start).as_secs() as i64]);
+            let mut report = format!("{} мин", (last - start).as_secs() / 60);
+            for (i, (label, unit)) in [("GPU", "%"), ("CPU", "%"), ("FPS", "")].into_iter().enumerate() {
+                if count[i] > 0 { report += &format!(", {label} в среднем {}{unit}", sum[i] / count[i]); }
+            }
+            if hot > 0 { report += &format!(", GPU до {hot} °C"); }
+            if count[2] > 0 {
+                let _ = exec(&app, "INSERT INTO sessions VALUES(?1,unixepoch(),?2,?3)", params![id, (sum[2] / count[2]) as i64, low]);
+            }
+            let _ = exec(&app, "UPDATE games SET report=?2 WHERE id=?1", params![id, report]);
         }
         if let Ok(mut r) = app.running.lock() { r.remove(&id); };
+        for path in closed { let _ = Command::new(path).spawn(); }
     });
     Ok(())
 }
 
 // CPU %, RAM %, затем для NVIDIA: GPU %, VRAM %, °C, Вт
-#[tauri::command]
-fn stats(app: State<App>) -> R<[Option<u32>; 6]> {
+fn nvml() -> Option<&'static nvml_wrapper::Nvml> {
+    static NVML: std::sync::OnceLock<Option<nvml_wrapper::Nvml>> = std::sync::OnceLock::new();
+    NVML.get_or_init(|| nvml_wrapper::Nvml::init().ok()).as_ref()
+}
+
+#[tauri::command(async)]
+fn gpu_name() -> Option<String> {
+    nvml().and_then(|n| n.device_by_index(0).ok()).and_then(|d| d.name().ok()).or_else(|| gpu::adapter().map(|a| a.0))
+}
+
+#[tauri::command(async)]
+fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 7]> {
+    let visible = handle.get_webview_window("overlay").is_some_and(|w| w.is_visible().unwrap_or(false));
+    if visible || !app.running.lock().map_err(err)?.is_empty() {
+        if let Ok(r) = handle.path().resource_dir() { fps::start(r.join("bin/PresentMon.exe")); }
+    } else {
+        fps::stop();
+    }
+    sample(&app)
+}
+
+fn sample(app: &App) -> R<[Option<u32>; 7]> {
+    // общий кэш: окно и оверлей не должны опрашивать датчики слишком часто
+    static LAST: Mutex<Option<(Instant, [Option<u32>; 7])>> = Mutex::new(None);
+    let mut last = LAST.lock().map_err(err)?;
+    if let Some((t, v)) = *last { if t.elapsed() < Duration::from_millis(900) { return Ok(v); } }
     let mut s = app.sys.lock().map_err(err)?;
     s.refresh_cpu_usage();
     s.refresh_memory();
-    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None];
-    static NVML: std::sync::OnceLock<Option<nvml_wrapper::Nvml>> = std::sync::OnceLock::new();
-    if let Some(d) = NVML.get_or_init(|| nvml_wrapper::Nvml::init().ok()).as_ref().and_then(|n| n.device_by_index(0).ok()) {
+    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None, None];
+    if let Some(d) = nvml().and_then(|n| n.device_by_index(0).ok()) {
         out[2] = d.utilization_rates().ok().map(|u| u.gpu);
         out[3] = d.memory_info().ok().map(|m| (m.used * 100 / m.total.max(1)) as u32);
         out[4] = d.temperature(nvml_wrapper::enum_wrappers::device::TemperatureSensor::Gpu).ok();
         out[5] = d.power_usage().ok().map(|p| p / 1000);
+    } else if let Some((_, total)) = gpu::adapter() {
+        (out[2], out[3]) = gpu::usage(total);
     }
+    out[6] = fps::current();
+    *last = Some((Instant::now(), out));
     Ok(out)
 }
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); }
+        }))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().with_handler(|app, _, event| {
+            if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                if let Some(w) = app.get_webview_window("overlay") {
+                    let _ = if w.is_visible().unwrap_or(false) { w.hide() } else { w.show() };
+                }
+            }
+        }).build())
+        .on_window_event(|w, e| {
+            // крестик прячет в трей, выход через меню значка
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e { api.prevent_close(); let _ = w.hide(); }
+        })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|a| {
             let dir = a.path().app_data_dir()?;
@@ -215,13 +344,34 @@ fn main() {
                 id INTEGER PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, name TEXT NOT NULL,
                 args TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', fav INTEGER NOT NULL DEFAULT 0,
                 seconds INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, UNIQUE(kind,target))")?;
-            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0"] {
+            db.execute_batch("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE IF NOT EXISTS sessions(game INTEGER, at INTEGER, avg INTEGER, low INTEGER)")?;
+            db.execute_batch("CREATE TABLE IF NOT EXISTS ignored(kind TEXT, target TEXT, UNIQUE(kind,target))")?;
+            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''"] {
                 let _ = db.execute(&format!("ALTER TABLE games ADD COLUMN {col}"), []);
             }
             a.manage(App { sys: Mutex::new(sysinfo::System::new()), db: Mutex::new(db), running: Mutex::default() });
+            let overlay = tauri::WebviewWindowBuilder::new(a, "overlay", tauri::WebviewUrl::App("index.html?overlay".into()))
+                .title("KoHanPlay overlay").inner_size(230.0, 250.0).position(16.0, 16.0)
+                .transparent(true).decorations(false).shadow(false).resizable(false)
+                .always_on_top(true).skip_taskbar(true).focused(false).visible(false)
+                .build()?;
+            overlay.set_ignore_cursor_events(true)?;
+            use tauri::{menu::{Menu, MenuItem}, tray::{TrayIconBuilder, TrayIconEvent}};
+            let show = MenuItem::with_id(a, "show", "Открыть KoHanPlay", true, None::<&str>)?;
+            let quit = MenuItem::with_id(a, "quit", "Выход", true, None::<&str>)?;
+            let open = |app: &AppHandle| if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); };
+            let mut tray = TrayIconBuilder::new().menu(&Menu::with_items(a, &[&show, &quit])?).tooltip("KoHanPlay")
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app, e| if e.id.as_ref() == "quit" { fps::stop(); app.exit(0) } else { open(app) })
+                .on_tray_icon_event(move |t, e| if matches!(e, TrayIconEvent::DoubleClick { .. }) { open(t.app_handle()) });
+            if let Some(icon) = a.default_window_icon() { tray = tray.icon(icon.clone()); }
+            tray.build(a)?;
+            // если клавиша занята другой программой, лаунчер всё равно запустится
+            let _ = tauri_plugin_global_shortcut::GlobalShortcutExt::global_shortcut(a).register("Ctrl+Shift+O");
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![scan_folder, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

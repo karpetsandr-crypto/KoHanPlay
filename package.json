@@ -1,4 +1,4 @@
-{"name":"kohanplay","private":true,"version":"0.4.0","type":"module",
+{"name":"kohanplay","private":true,"version":"0.7.0","type":"module",
 "scripts":{"dev":"vite","build":"tsc && vite build","tauri":"tauri"},
-"dependencies":{"react":"18.3.1","lucide-react":"0.383.0","@tauri-apps/plugin-updater":"^2","@tauri-apps/api":"^2","@tauri-apps/plugin-dialog":"^2","react-dom":"18.3.1"},
+"dependencies":{"react":"18.3.1","lucide-react":"0.383.0","@tauri-apps/plugin-updater":"^2","@tauri-apps/plugin-autostart":"^2","@tauri-apps/plugin-notification":"^2","@tauri-apps/api":"^2","@tauri-apps/plugin-dialog":"^2","react-dom":"18.3.1"},
 "devDependencies":{"@tauri-apps/cli":"^2","@types/react":"^18","@types/react-dom":"^18","@vitejs/plugin-react":"^4","typescript":"^5","vite":"^6"}}
