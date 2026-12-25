@@ -1,0 +1,164 @@
+// управление с телефона (маленький HTTP-сервер) и настройка Sunshine
+use crate::{err, exec, App, R};
+use std::{io::{Read, Write}, net::{IpAddr, TcpListener, TcpStream, UdpSocket}, process::Command, sync::Mutex, thread, time::Duration};
+use serde_json::{json, Value};
+use tauri::{AppHandle, Manager, State};
+
+static PAIR: Mutex<(u32, u8)> = Mutex::new((0, 0)); // код и число ошибок
+
+fn random() -> u64 { let mut b = [0u8; 8]; let _ = getrandom::getrandom(&mut b); u64::from_le_bytes(b) }
+fn new_code() -> u32 { 100_000 + (random() % 900_000) as u32 }
+
+fn get(app: &App, key: &str) -> String {
+    app.db.lock().ok().and_then(|db| db.query_row("SELECT value FROM settings WHERE key=?1", [key], |r| r.get(0)).ok()).unwrap_or_default()
+}
+fn set(app: &App, key: &str, value: &str) -> R<()> {
+    exec(app, "INSERT OR REPLACE INTO settings VALUES(?1,?2)", [key, value]).map(|_| ())
+}
+
+// только домашняя сеть и Tailscale
+fn local(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v) => v.is_private() || v.is_loopback() || (v.octets()[0] == 100 && (64..128).contains(&v.octets()[1])),
+        IpAddr::V6(v) => v.is_loopback(),
+    }
+}
+
+pub fn serve(handle: AppHandle) {
+    let Ok(listener) = TcpListener::bind("0.0.0.0:8765") else { return };
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            if !stream.peer_addr().is_ok_and(|a| local(a.ip())) { continue; }
+            let handle = handle.clone();
+            thread::spawn(move || { let _ = answer(handle, stream); });
+        }
+    });
+}
+
+fn answer(handle: AppHandle, mut s: TcpStream) -> std::io::Result<()> {
+    s.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut data = Vec::new();
+    let mut buf = [0u8; 2048];
+    let body = loop {
+        let n = s.read(&mut buf)?;
+        if n == 0 { return Ok(()); }
+        data.extend_from_slice(&buf[..n]);
+        if data.len() > 8192 { return Ok(()); }
+        let text = String::from_utf8_lossy(&data);
+        if let Some((head, body)) = text.split_once("\r\n\r\n") {
+            let len = head.lines().find_map(|l| l.to_lowercase().strip_prefix("content-length:").and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
+            if body.len() >= len { break body.to_string(); }
+        }
+    };
+    let app = handle.state::<App>();
+    let (kind, out) = if get(&app, "remote") != "1" {
+        ("text/plain", "Управление выключено в KoHanPlay".to_string())
+    } else if data.starts_with(b"POST /api") {
+        ("application/json", api(&handle, serde_json::from_str(&body).unwrap_or(Value::Null)).unwrap_or_else(|e| json!({ "error": e })).to_string())
+    } else {
+        ("text/html", include_str!("remote.html").to_string())
+    };
+    write!(s, "HTTP/1.1 200 OK\r\nContent-Type: {kind}; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}", out.len())
+}
+
+fn api(handle: &AppHandle, q: Value) -> R<Value> {
+    let app = handle.state::<App>();
+    let cmd = q["cmd"].as_str().unwrap_or("");
+    if cmd == "pair" {
+        let mut p = PAIR.lock().map_err(err)?;
+        if p.0 != 0 && q["code"].as_str() == Some(p.0.to_string().as_str()) {
+            let mut token = get(&app, "token");
+            if token.is_empty() { token = format!("{:016x}{:016x}", random(), random()); set(&app, "token", &token)?; }
+            *p = (new_code(), 0);
+            return Ok(json!({ "token": token }));
+        }
+        p.1 += 1;
+        if p.1 >= 5 { *p = (new_code(), 0); }
+        return Err("Неверный код".into());
+    }
+    let token = get(&app, "token");
+    if token.is_empty() || q["token"].as_str() != Some(token.as_str()) { return Err("pair".into()); }
+    let id = q["id"].as_i64().unwrap_or(0);
+    match cmd {
+        "state" => {
+            let games: Vec<Value> = crate::list(handle.state())?.into_iter().map(|g| json!({ "id": g.0, "name": g.1, "running": g.7 })).collect();
+            Ok(json!({ "stats": crate::stats(handle.clone(), handle.state())?, "games": games }))
+        }
+        "cover" => Ok(json!({ "src": crate::cover(handle.clone(), handle.state(), id)? })),
+        "play" => crate::play(handle.clone(), handle.state(), id).map(|_| json!({})),
+        "stop" => { crate::stop_game(&app, id)?; Ok(json!({})) }
+        "overlay" => { crate::toggle_overlay(handle.clone()); Ok(json!({})) }
+        "sleep" => run("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
+        "shutdown" => run("shutdown", &["/s", "/t", "15"]),
+        _ => Err("Неизвестная команда".into()),
+    }
+}
+
+fn run(program: &str, args: &[&str]) -> R<Value> {
+    Command::new(program).args(args).spawn().map(|_| json!({})).map_err(err)
+}
+
+#[tauri::command]
+pub fn remote_info(app: State<App>) -> R<(bool, String, u32)> {
+    let ip = UdpSocket::bind("0.0.0.0:0").and_then(|u| { u.connect("8.8.8.8:80")?; u.local_addr() }).map(|a| a.ip().to_string()).unwrap_or_default();
+    let mut p = PAIR.lock().map_err(err)?;
+    if p.0 == 0 { p.0 = new_code(); }
+    Ok((get(&app, "remote") == "1", format!("http://{ip}:8765"), p.0))
+}
+
+// выключение сбрасывает привязку всех телефонов
+#[tauri::command]
+pub fn remote_enable(app: State<App>, on: bool) -> R<()> {
+    if !on { set(&app, "token", "")?; }
+    set(&app, "remote", if on { "1" } else { "0" })
+}
+
+fn sunshine_exe() -> R<String> {
+    let dir = std::env::var("ProgramFiles").unwrap_or_else(|_| r"C:\Program Files".into());
+    let exe = format!(r"{dir}\Sunshine\sunshine.exe");
+    if std::path::Path::new(&exe).is_file() { Ok(exe) } else { Err("Sunshine не установлен".into()) }
+}
+
+#[tauri::command]
+pub fn sunshine_install() -> R<()> {
+    Command::new("cmd").args(["/c", "start", "", "cmd", "/k", "winget install --id LizardByte.Sunshine -e"]).spawn().map(|_| ()).map_err(err)
+}
+
+// задаёт Sunshine свой пароль, чтобы управлять им из лаунчера
+#[tauri::command]
+pub fn sunshine_setup(app: State<App>) -> R<()> {
+    let exe = sunshine_exe()?;
+    let pass = format!("{:016x}", random());
+    crate::elevated("cmd.exe", &format!("/c \"\"{exe}\" --creds kohanplay {pass} & net stop SunshineService & net start SunshineService\""), r"C:\")?;
+    set(&app, "sunshine", &pass)
+}
+
+fn sunshine_api(app: &App, path: &str, body: Value) -> R<()> {
+    let pass = get(app, "sunshine");
+    if pass.is_empty() { return Err("Сначала нажмите «Настроить»".into()); }
+    let out = Command::new("curl.exe").args(["-sk", "--max-time", "10", "-u", &format!("kohanplay:{pass}"), "-H", "Content-Type: application/json", "-d", &body.to_string(), &format!("https://localhost:47990/api/{path}")])
+        .output().map_err(err)?;
+    let v: Value = serde_json::from_slice(&out.stdout).map_err(|_| "Sunshine не ответил")?;
+    if v["status"] == json!(true) || v["status"] == json!("true") { Ok(()) } else { Err(format!("Sunshine отказал: {v}")) }
+}
+
+#[tauri::command(async)]
+pub fn sunshine_pin(app: State<App>, pin: String) -> R<()> {
+    sunshine_api(&app, "pin", json!({ "pin": pin, "name": "KoHanPlay Remote" }))
+}
+
+// добавляет игры в список Moonlight: Sunshine запускает их через KoHanPlay
+#[tauri::command(async)]
+pub fn sunshine_games(app: State<App>) -> R<usize> {
+    let exe = std::env::current_exe().map_err(err)?.to_string_lossy().into_owned();
+    let mut done: Vec<i64> = serde_json::from_str(&get(&app, "sunshine_games")).unwrap_or_default();
+    let mut new = 0;
+    for g in crate::list(app.clone())? {
+        if done.contains(&g.0) { continue; }
+        sunshine_api(&app, "apps", json!({ "name": g.1, "index": -1, "detached": [format!("\"{exe}\" --play {}", g.0)] }))?;
+        done.push(g.0);
+        set(&app, "sunshine_games", &serde_json::to_string(&done).map_err(err)?)?;
+        new += 1;
+    }
+    Ok(new)
+}

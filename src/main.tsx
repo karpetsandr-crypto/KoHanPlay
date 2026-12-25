@@ -10,9 +10,10 @@ import { Extra } from "./Extra";
 import { load, warnings } from "./settings";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { Optimize } from "./Optimize";
+import { Remote } from "./Remote";
 import { Library } from "./Library";
 
-const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
+const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Remote"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
 type Page = (typeof menu)[number][0];
 
 const stored = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
@@ -115,10 +116,12 @@ function App() {
             <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="auto">Авто</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             <Extra tab={tab} />
-            <p>Версия 0.7.0</p>
+            <p>Версия 0.8.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
+        ) : page === "remote" ? (
+          <Remote />
         ) : page === "monitor" ? (
           <Monitor />
         ) : (
@@ -130,7 +133,7 @@ function App() {
         <LastSession />
       </aside>
       <footer>
-        <span>{status}</span><span>Версия 0.7.0</span>
+        <span>{status}</span><span>Версия 0.8.0</span>
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

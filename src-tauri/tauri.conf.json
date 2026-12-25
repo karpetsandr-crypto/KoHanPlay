@@ -1,4 +1,4 @@
-{"$schema":"https://schema.tauri.app/config/2","productName":"KoHanPlay","version":"0.7.0","identifier":"com.kohan.play",
+{"$schema":"https://schema.tauri.app/config/2","productName":"KoHanPlay","version":"0.8.0","identifier":"com.kohan.play",
 "build":{"beforeBuildCommand":"npm run build","beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","frontendDist":"../dist"},
 "app":{"windows":[{"title":"KoHanPlay","width":1280,"height":760,"minWidth":800,"minHeight":500,"decorations":false}],"security":{"csp":"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"}},
 "plugins":{"updater":{"pubkey":"","endpoints":[]}},

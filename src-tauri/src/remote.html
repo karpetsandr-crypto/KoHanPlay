@@ -1,0 +1,19 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Мой ПК</title>
+<style>body{margin:0;padding:14px;background:#070819;color:#ece9ff;font:15px sans-serif}button,input{font:inherit;padding:12px;border-radius:10px;border:1px solid #4a2f99;background:#1b1c45;color:#fff}
+#s,.a{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#s b{background:#0e0f2b;border-radius:10px;padding:8px 12px}#g{display:grid;grid-template-columns:1fr 1fr;gap:10px}#g div{display:grid;gap:6px;align-content:start}img{width:100%;border-radius:10px}</style>
+<h2>KoHanPlay: мой ПК</h2><p id="m"></p><div id="login" hidden><input id="c" inputmode="numeric" placeholder="Код из лаунчера"> <button onclick="pair()">Подключить</button></div>
+<div id="main" hidden><div id="s"></div><div class="a"><button onclick="go('overlay')">Оверлей</button><button id="ml" hidden onclick="Android.stream()">Открыть трансляцию</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><button onclick="power('shutdown','Выключить ПК?')">Выключить</button></div><div id="g"></div></div>
+<script>
+const $=id=>document.getElementById(id),covers={};let shown="";
+const call=async q=>(await fetch("/api",{method:"POST",body:JSON.stringify({...q,token:localStorage.token})})).json();
+async function pair(){const r=await call({cmd:"pair",code:$("c").value.trim()});if(r.token){localStorage.token=r.token;load()}else $("m").textContent=r.error}
+async function go(cmd,id){const r=await call({cmd,id});$("m").textContent=r.error||"";load()}
+function power(c,t){if(confirm(t))go(c)}
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";$("main").hidden=!r.games;if(!r.games)return;
+$("s").textContent="";["CPU %","RAM %","GPU %","VRAM %","°C","Вт","FPS"].forEach((n,i)=>{if(r.stats[i]!=null)el("b",r.stats[i]+" "+n,$("s"))});
+const key=JSON.stringify(r.games);if(key===shown)return;shown=key;$("g").textContent="";
+for(const g of r.games){const d=el("div","",$("g")),img=el("img","",d);img.alt="";el("span",g.name,d);el("button",g.running?"Закрыть":"Играть",d).onclick=()=>{if(!g.running||confirm("Закрыть игру? Несохранённое пропадёт."))go(g.running?"stop":"play",g.id)};
+if(covers[g.id])img.src=covers[g.id];else call({cmd:"cover",id:g.id}).then(c=>{if(c.src)img.src=covers[g.id]=c.src})}}catch{$("m").textContent="Нет связи с ПК"}}
+if(window.Android)$("ml").hidden=false;load();setInterval(load,3000);
+</script></html>

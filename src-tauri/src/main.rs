@@ -3,6 +3,7 @@ mod extra;
 mod fps;
 mod gpu;
 mod pc;
+mod remote;
 mod sources;
 mod steam;
 
@@ -316,9 +317,31 @@ fn sample(app: &App) -> R<[Option<u32>; 7]> {
     Ok(out)
 }
 
+fn play_from_args(app: &AppHandle, args: &[String]) {
+    let id = args.iter().position(|a| a == "--play").and_then(|i| args.get(i + 1)).and_then(|v| v.parse().ok());
+    if let Some(id) = id { let _ = play(app.clone(), app.state(), id); }
+}
+
+// закрывает все процессы из папки игры
+fn stop_game(app: &App, id: i64) -> R<()> {
+    let (kind, target): (String, String) = app.db.lock().map_err(err)?.query_row("SELECT kind,target FROM games WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
+    let mut dir: String = app.db.lock().map_err(err)?.query_row("SELECT dir FROM games WHERE id=?1", [id], |r| r.get(0)).map_err(err)?;
+    if kind == "steam" { dir = steam::root().and_then(|r| steam::dir(&r, &target)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); }
+    else if dir.is_empty() { dir = Path::new(&target).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); }
+    if dir.len() < 4 { return Err("Не знаю, где эта игра".into()); }
+    let dir = dir.replace('/', "\\").trim_end_matches('\\').to_lowercase() + "\\";
+    let mut s = sysinfo::System::new();
+    s.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    for p in s.processes().values() {
+        if p.exe().is_some_and(|e| e.to_string_lossy().to_lowercase().starts_with(&dir)) { p.kill(); }
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if args.iter().any(|a| a == "--play") { play_from_args(app, &args); return; }
             if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); }
         }))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
@@ -369,9 +392,11 @@ fn main() {
             tray.build(a)?;
             // если клавиша занята другой программой, лаунчер всё равно запустится
             let _ = tauri_plugin_global_shortcut::GlobalShortcutExt::global_shortcut(a).register("Ctrl+Shift+O");
+            remote::serve(a.handle().clone());
+            play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

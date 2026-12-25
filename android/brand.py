@@ -1,0 +1,36 @@
+# Переделывает исходники Moonlight в KoHanPlay Remote. Запускается из папки moonlight-android.
+import glob, os, re, sys
+from PIL import Image
+
+def sub(path, old, new):
+    text = open(path, encoding="utf-8").read()
+    if old not in text:
+        sys.exit(f"Не найдено в {path}: {old}")
+    open(path, "w", encoding="utf-8").write(text.replace(old, new))
+
+g = "app/build.gradle"
+sub(g, 'applicationId "com.limelight"\n', 'applicationId "com.kohan.play.remote"\n')
+sub(g, 'applicationIdSuffix ".unofficial"', '')
+sub(g, 'resValue "string", "app_label", "Moonlight"\n', 'resValue "string", "app_label", "KoHanPlay Remote"\n')
+
+icon = Image.open(sys.argv[1]).convert("RGBA")
+for path in glob.glob("app/src/main/res/mipmap-*/ic_launcher.png"):
+    icon.resize(Image.open(path).size, Image.LANCZOS).save(path)
+os.remove("app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml")
+
+# баннер для Android TV
+banner = Image.new("RGBA", (320, 180), icon.getpixel((4, 4)))
+banner.paste(icon.resize((180, 180), Image.LANCZOS), (70, 0))
+banner.save("app/src/main/res/drawable-xhdpi/atv_banner.png")
+
+# экран «Мой ПК»
+import shutil
+shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "RemoteActivity.java"), "app/src/main/java/com/limelight/")
+sub("app/src/main/AndroidManifest.xml", "</application>", """    <activity android:name=".RemoteActivity" android:label="Мой ПК" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>""")
