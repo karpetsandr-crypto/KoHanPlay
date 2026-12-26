@@ -40,6 +40,9 @@ screen = "app/src/main/java/com/limelight/RemoteActivity.java"
 # одна версия у лаунчера и приложения
 APP_VERSION = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), "..", "src-tauri", "tauri.conf.json"), encoding="utf-8"))["version"]
 
+# камера не обязательна, иначе приложение считается неподходящим для ТВ
+sub("app/src/main/AndroidManifest.xml", "<application", '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n    <application')
+
 # один значок: главным становится экран KoHanPlay, трансляция открывается из него
 m = "app/src/main/AndroidManifest.xml"
 text = open(m, encoding="utf-8").read()

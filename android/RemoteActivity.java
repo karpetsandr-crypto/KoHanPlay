@@ -274,8 +274,11 @@ public class RemoteActivity extends Activity {
     public void retry() { runOnUiThread(() -> connect()); }
 
     private void show(String body) {
-        String style = "<meta name='viewport' content='width=device-width,initial-scale=1'><style>body{background:#080818;color:#ece9ff;font:16px sans-serif;padding:24px}h2{color:#b73eff}input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:14px;margin:8px 0;border-radius:14px;border:1px solid #8a5cff;background:#1a1545;color:#fff}button{background:#7a1ee8}button.s{background:#1a1545}body{padding-bottom:24px}summary{padding:14px 0;color:#b9b4e0}</style>";
-        web.loadDataWithBaseURL(null, style + body, "text/html", "utf-8", null);
+        String style = "<meta name='viewport' content='width=device-width,initial-scale=1'><style>body{background:#080818;color:#ece9ff;font:16px sans-serif;padding:24px}h2{color:#b73eff}input,select,button{width:100%;box-sizing:border-box;font:inherit;padding:14px;margin:8px 0;border-radius:14px;border:1px solid #8a5cff;background:#1a1545;color:#fff}button{background:#7a1ee8}button.s{background:#1a1545}body{padding-bottom:24px}summary{padding:14px 0;color:#b9b4e0}button:focus,input:focus,select:focus,summary:focus{outline:4px solid #26caff;outline-offset:2px}</style>";
+        if (getPackageManager().hasSystemFeature("android.software.leanback"))
+            body = body.replace("<button onclick='Android.scan()'>Добавить по QR</button>", "");
+        web.loadDataWithBaseURL(null, style + body + "<script>var b=document.querySelector('button');if(b)b.focus()</script>", "text/html", "utf-8", null);
+        web.requestFocus();
     }
 
     @JavascriptInterface public String token() { return get("token"); }
