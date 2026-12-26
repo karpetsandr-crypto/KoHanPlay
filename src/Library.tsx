@@ -9,8 +9,8 @@ type Edit = { id: number; name: string; args: string; fav: boolean; admin: boole
 type Found = [name: string, target: string, dir: string, likely: boolean];
 
 const time = (s: number) => (s < 60 ? "ещё не играли" : s < 3600 ? `${Math.floor(s / 60)} мин` : `${(s / 3600).toFixed(1)} ч`);
-const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : k === "ubisoft" ? "Ubisoft" : "С диска");
-const filters = ["Все", "Steam", "Epic", "Ubisoft", "С диска", "Избранное"];
+const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : k === "ubisoft" ? "Ubisoft" : k === "ea" ? "EA" : k === "battlenet" ? "Battle.net" : "С диска");
+const filters = ["Все", "Steam", "Epic", "Ubisoft", "EA", "Battle.net", "С диска", "Избранное"];
 
 function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);

@@ -54,6 +54,7 @@ fn scan(app: State<App>) -> R<usize> {
     let mut list = sources::epic();
     list.extend(sources::gog());
     list.extend(sources::ubisoft());
+    list.extend(sources::others());
     if let Some(root) = steam::root() {
         list.extend(steam::games(&root).into_iter().map(|(id, name)| sources::Found { kind: "steam", target: id, name, dir: String::new() }));
     }
@@ -317,6 +318,7 @@ fn sample(app: &App) -> R<[Option<u32>; 7]> {
         out[5] = d.power_usage().ok().map(|p| p / 1000);
     } else if let Some((_, total)) = gpu::adapter() {
         (out[2], out[3]) = gpu::usage(total);
+        out[4] = gpu::temperature();
     }
     out[6] = fps::current();
     *last = Some((Instant::now(), out));

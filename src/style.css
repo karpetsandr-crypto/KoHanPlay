@@ -147,16 +147,22 @@ nav button{min-height:46px}nav button svg{color:#b98cff;filter:drop-shadow(0 0 6
 @media(max-width:1150px){.promo,.slogan{display:none}.tiles{grid-template-columns:repeat(2,1fr)}}
 .news ul{font-size:13px;color:var(--muted)}.news li{line-height:1.45}aside>.panel{flex:none}
 
-/* объёмные неоновые значки: плашка с бликом, гранью и свечением, без картинок */
-nav button svg,.tiles button svg,.quick button svg{box-sizing:content-box;color:#fff;border-radius:11px;background:radial-gradient(circle at 30% 18%,#ffffffb0,transparent 38%),linear-gradient(160deg,var(--c1,#b56bff),var(--c2,#4a14b8));box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -3px 4px #00000066,0 3px 0 #1c0a52,0 0 14px var(--c1,#9b3cff);filter:none;stroke-width:2.4}
-nav button svg{padding:6px;flex:none}
-nav button:nth-of-type(3) svg{--c1:#38d4ff;--c2:#1748b8}
-nav button:nth-of-type(4) svg{--c1:#d76bff;--c2:#6a14a8}
-nav button:nth-of-type(5) svg{--c1:#44e6a8;--c2:#0c6a62}
-nav button[aria-current] svg{--c1:#ff7ae8;--c2:#7a1ee8}
-.tiles button svg{width:30px;height:30px;padding:12px;border-radius:18px;--c1:#ffb347;--c2:#c2410c}
-.tiles button:nth-child(2) svg{--c1:#a98bff;--c2:#4320c0}
-.tiles button:nth-child(3) svg{--c1:#4fe3ff;--c2:#0b6c99}
-.tiles button:nth-child(4) svg{--c1:#e07bff;--c2:#7019b0}
-.quick button svg{padding:8px}
 .steps{display:grid;gap:4px}.steps li.done{color:var(--ok)}.steps li.done::after{content:" ✓"}
+
+/* нажатие: кнопка чуть проседает и вспыхивает */
+button{position:relative;transition:transform .12s ease,filter .12s ease,box-shadow .25s ease,border-color .2s}
+button:not(:disabled):hover{filter:brightness(1.15)}
+button:not(:disabled):active{transform:scale(.95);filter:brightness(1.4);box-shadow:0 0 0 3px #b73eff66,inset 0 2px 8px #0006;transition-duration:.04s}
+article button.go,article button.fav{position:absolute}
+
+/* плоские кнопки: меню и быстрые действия в одном спокойном стиле */
+nav button{color:var(--muted);background:none;border:1px solid transparent}
+nav button svg{color:currentColor;filter:none}
+nav button[aria-current]{color:#fff;background:#d414f522;border-color:var(--magenta);box-shadow:0 0 14px #d414f566,inset 0 -2px 0 var(--cyan)}
+nav button[aria-current] svg{color:#fff}
+.bottom{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.bottom>*{min-width:0}
+.tiles{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.tiles button,.tiles button:nth-child(n),.quick button{min-width:0;min-height:92px;color:var(--text);background:#ffffff08;border:1px solid var(--line);overflow-wrap:anywhere}
+.tiles button svg,.quick button svg{width:26px;height:26px;padding:0;color:var(--muted)}
+.tiles button:not(:disabled):hover,.quick button:hover{border-color:var(--magenta);background:#d414f522;box-shadow:inset 0 -2px 0 var(--cyan)}

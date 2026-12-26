@@ -89,3 +89,36 @@ pub fn likely(dir: &Path, depth: u8) -> bool {
         marker || (depth > 0 && e.path().is_dir() && likely(&e.path(), depth - 1))
     })
 }
+
+#[cfg(windows)]
+fn installed(kind: &'static str, name: String, dir: String) -> Option<Found> {
+    let mut best = None;
+    biggest_exe(Path::new(&dir), 3, &mut best);
+    Some(Found { kind, target: best?.1.to_string_lossy().into(), name, dir })
+}
+
+// EA app и Battle.net: папки игр берём из реестра
+pub fn others() -> Vec<Found> {
+    let mut out = Vec::new();
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+        let root = RegKey::predef(HKEY_LOCAL_MACHINE);
+        if let Ok(k) = root.open_subkey(r"SOFTWARE\WOW6432Node\EA Games") {
+            out.extend(k.enum_keys().flatten().filter_map(|name| {
+                let dir: String = k.open_subkey(&name).ok()?.get_value("Install Dir").ok()?;
+                installed("ea", name, dir)
+            }));
+        }
+        if let Ok(k) = root.open_subkey(r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall") {
+            out.extend(k.enum_keys().flatten().filter_map(|id| {
+                let g = k.open_subkey(id).ok()?;
+                let uninstall: String = g.get_value("UninstallString").ok()?;
+                let name: String = g.get_value("DisplayName").ok()?;
+                if !uninstall.contains("Battle.net") || name == "Battle.net" { return None; }
+                installed("battlenet", name, g.get_value("InstallLocation").ok()?)
+            }));
+        }
+    }
+    out
+}
