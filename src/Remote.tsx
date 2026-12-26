@@ -29,10 +29,10 @@ function Qr({ home, away, code }: { home: string; away: string; code: number }) 
   useEffect(() => {
     invoke<string>("pc_name").then((name) => {
       const q = new URLSearchParams({ name, url: home, away, code: String(code) });
-      return QRCode.toDataURL(`kohan://add?${q}`, { width: 220, margin: 2 });
+      return QRCode.toDataURL(`kohan://add?${q}`, { width: 340, margin: 4, errorCorrectionLevel: "L" });
     }).then(setSrc);
   }, [home, away, code]);
-  return src ? <img src={src} width={220} height={220} alt="QR-код для подключения телефона" /> : null;
+  return src ? <img src={src} width={300} height={300} alt="QR-код для подключения телефона" /> : null;
 }
 
 export function Remote() {
