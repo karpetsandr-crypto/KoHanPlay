@@ -34,11 +34,17 @@ with open("app/build.gradle", "a") as f:
 with open("app/build.gradle", "a") as f:
     f.write("\ndependencies {\n    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'\n}\n")
 
+# версия и репозиторий для проверки обновлений
+import json
+screen = "app/src/main/java/com/limelight/RemoteActivity.java"
+# одна версия у лаунчера и приложения
+APP_VERSION = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), "..", "src-tauri", "tauri.conf.json"), encoding="utf-8"))["version"]
+
 # один значок: главным становится экран KoHanPlay, трансляция открывается из него
 m = "app/src/main/AndroidManifest.xml"
 text = open(m, encoding="utf-8").read()
 text = re.sub(r'\s*<category android:name="android\.intent\.category\.(LEANBACK_)?LAUNCHER"\s*/>', "", text)
-text = text.replace("</application>", """    <activity android:name=".RemoteActivity" android:exported="true" android:theme="@android:style/Theme.Material.NoActionBar">
+text = text.replace("</application>", """    <activity android:name=".RemoteActivity" android:exported="true" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -53,3 +59,10 @@ with open("app/build.gradle", "a") as f:
     f.write("\ndependencies {\n    implementation 'androidx.core:core:1.13.1'\n}\n")
 with open("gradle.properties", "a") as f:
     f.write("\nandroid.useAndroidX=true\n")
+
+# адрес ПК можно передать экрану добавления, чтобы не вводить вручную
+sub("app/src/main/java/com/limelight/preferences/AddComputerManually.java", "startAddThread();\n",
+    "startAddThread();\n            String host = getIntent().getStringExtra(\"host\");\n            if (host != null) computersToAdd.add(host);\n")
+
+sub(screen, "@VERSION@", APP_VERSION)
+sub(screen, "@REPO@", os.environ.get("GITHUB_REPOSITORY", "karpetsandr-crypto/KoHanPlay"))

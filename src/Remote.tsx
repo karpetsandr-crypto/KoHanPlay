@@ -58,6 +58,18 @@ export function Remote() {
     <>
       {msg && <p role="status">{msg}</p>}
       <section className="panel">
+        <h2>Игра из чужой сети: по шагам</h2>
+        <ol className="steps">
+          <li className={info[0] ? "done" : ""}>Ниже включите «Разрешить управление».</li>
+          <li>В блоке «Трансляция» нажмите «Установить», затем «Настроить» (один раз).</li>
+          <li className={away[0] ? "done" : ""}>Включите «Управление через интернет» и войдите в Tailscale.</li>
+          <li>Дома, по Wi-Fi: в телефоне «Добавить по QR».</li>
+          <li>В телефоне: «Управление» → «Играть из чужой сети», войдите в тот же аккаунт.</li>
+          <li>Появится PIN: введите его ниже и нажмите «3. Подключить».</li>
+        </ol>
+        <p>Пока вы вне дома, ПК должен быть включён, а KoHanPlay запущен.</p>
+      </section>
+      <section className="panel">
         <h2>Управление с телефона</h2>
         <label className="check"><input type="checkbox" checked={info[0]} onChange={(e) => act("remote_enable", "Готово", { on: e.target.checked })} />Разрешить управление (выключение отвязывает все телефоны)</label>
         {info[0] && <><p>На телефоне нажмите «Добавить по QR» и наведите камеру:</p><Qr home={info[1]} away={away[0]} code={info[2]} /></>}

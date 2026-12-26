@@ -74,6 +74,11 @@ function App() {
   };
   const [tab, setTab] = useState("general");
   const win = getCurrentWindow();
+  const checkNow = async () => {
+    setStatus("Проверяю обновления…");
+    try { const u = await check(); setUpdate(u); setStatus(u ? `Есть версия ${u.version}: нажмите кнопку внизу` : "У вас последняя версия"); }
+    catch (e) { setStatus(`Не удалось проверить: ${e}`); }
+  };
   useEffect(() => { if (localStorage.getItem("away") === "1") invoke("tunnel_start").catch(() => {}); }, []);
   useEffect(() => {
     const c = load();
@@ -123,8 +128,9 @@ function App() {
             </>}
             <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
+            {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.10.1</p>
+            <p>Версия 0.10.3</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -142,7 +148,7 @@ function App() {
         <News />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.10.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.10.3</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

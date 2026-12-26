@@ -11,6 +11,7 @@ public class RemoteActivity extends Activity {
     private SharedPreferences prefs;
     private boolean triedAway;
     private boolean waiting;
+    private boolean menu;
     private int attempt;
 
     @Override
@@ -186,6 +187,7 @@ public class RemoteActivity extends Activity {
     }
 
     private void connect() {
+        menu = false;
         triedAway = false;
         String url = mode().equals("away") ? get("away") : get("url");
         if (url.isEmpty()) settings(); else open(url);
@@ -211,6 +213,61 @@ public class RemoteActivity extends Activity {
         show("<h2>Не подключилось</h2><p>" + clean(reason) + "</p><p>Адрес: " + clean(used) + "</p>"
             + "<p>Проверьте: KoHanPlay на ПК запущен, в разделе Remote адрес «Готово» совпадает с этим.</p>"
             + "<button onclick='Android.retry()'>Повторить</button><button class='s' onclick='Android.settings()'>Настройки</button>");
+    }
+
+    // системная кнопка «Назад» возвращает из настроек, а не закрывает приложение
+    @Override
+    public void onBackPressed() {
+        if (menu && !get("url").isEmpty()) connect(); else super.onBackPressed();
+    }
+
+    // открывает трансляцию и сам добавляет в неё ПК, ничего вводить не нужно
+    @JavascriptInterface
+    public void addFar() {
+        startActivities(new Intent[] {
+            new Intent(this, PcView.class),
+            new Intent(this, com.limelight.preferences.AddComputerManually.class).putExtra("host", "127.0.0.1") });
+    }
+
+    private void farReady() {
+        menu = true;
+        show("<button class='s' onclick='Android.retry()'>← Назад</button><h2>Чужая сеть готова</h2>"
+            + "<p>1. Нажмите «Открыть трансляцию»: компьютер добавится сам.<br>2. Если на нём замок, нажмите на него и введите показанный PIN в лаунчере на ПК (Remote).<br>3. Выберите Desktop.</p>"
+            + "<p>Если компьютер не появился, нажмите «+» и впишите адрес:</p><h2>127.0.0.1</h2>"
+            + "<button onclick='Android.addFar()'>Открыть трансляцию</button>");
+    }
+
+    // версию и адрес репозитория подставляет brand.py при сборке
+    private static final String VERSION = "@VERSION@";
+    private static final String RELEASE = "https://github.com/@REPO@/releases/latest/download/";
+
+    @JavascriptInterface
+    public void update() {
+        toast("Проверяю обновления…");
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(RELEASE + "latest.json").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                try (java.util.Scanner in = new java.util.Scanner(c.getInputStream(), "UTF-8")) {
+                    String latest = new org.json.JSONObject(in.useDelimiter("\\A").next()).getString("version");
+                    if (!newer(latest, VERSION)) { toast("У вас последняя версия " + VERSION); return; }
+                    toast("Скачиваю " + latest + ". Откройте файл из загрузок, чтобы установить");
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(RELEASE + "KoHanPlay-Remote.apk")));
+                }
+            } catch (Exception e) {
+                toast("Не удалось проверить обновление");
+            }
+        }).start();
+    }
+
+    private static boolean newer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? Integer.parseInt(x[i]) : 0, q = i < y.length ? Integer.parseInt(y[i]) : 0;
+            if (p != q) return p > q;
+        }
+        return false;
     }
 
     @JavascriptInterface
@@ -253,8 +310,7 @@ public class RemoteActivity extends Activity {
     private void watch(int seconds, String opened) {
         String state = com.kohan.ktunnel.Ktunnel.status();
         if (state.equals("ready")) {
-            toast("Готово. В трансляции добавьте ПК с адресом 127.0.0.1");
-            stream();
+            farReady();
             return;
         }
         if (state.startsWith("error")) { toast(state); return; }
@@ -287,6 +343,7 @@ public class RemoteActivity extends Activity {
     @JavascriptInterface
     public void settings() {
         runOnUiThread(() -> {
+            menu = true;
             attempt++;
             waiting = false;
             web.stopLoading();
@@ -300,13 +357,13 @@ public class RemoteActivity extends Activity {
                 list.append("<button class='s' onclick=\"Android.select('").append(id).append("')\">").append(id.equals(current()) ? "✓ " : "")
                     .append(title.isEmpty() ? "Компьютер " + number : title).append("</button>");
             }
-            show("<h2>KoHanPlay</h2><button onclick='Android.scan()'>Добавить по QR</button><button onclick='Android.find()'>Найти в моей сети</button>" + list + "<details><summary>Настроить вручную</summary><button class='s' onclick='Android.addPc()'>+ Добавить компьютер</button>"
+            show((get("url").isEmpty() ? "" : "<button class='s' onclick='Android.retry()'>← Назад</button>") + "<h2>KoHanPlay</h2><button onclick='Android.scan()'>Добавить по QR</button><button onclick='Android.find()'>Найти в моей сети</button>" + list + "<details><summary>Настроить вручную</summary><button class='s' onclick='Android.addPc()'>+ Добавить компьютер</button>"
                 + "<input id='n' value=\"" + clean(get("name")) + "\" placeholder='Название, например: Мой ПК'>"
                 + "<p>Адрес из раздела Remote. Первый раз подключайтесь по домашнему Wi-Fi.</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
                 + "<p>Адрес для чужой сети (из лаунчера, «Готово: https://…»)</p><input id='a' value=\"" + far + "\" placeholder='https://kohanplay.….ts.net'>"
                 + "<select id='m'><option value='auto'>Авто</option><option value='home'>Своя сеть</option><option value='away'>Чужая сеть</option></select>"
                 + "<button onclick='Android.apply(n.value.trim(),u.value.trim(),a.value.trim(),m.value)'>Подключиться</button><button onclick='Android.stream()'>Только трансляция</button><button onclick='Android.removePc()'>Убрать выбранный компьютер</button>"
-                + "</details><script>m.value='" + mode() + "'</script>");
+                + "</details><button class='s' onclick='Android.update()'>Проверить обновления (" + VERSION + ")</button><script>m.value='" + mode() + "'</script>");
         });
     }
 }
