@@ -198,18 +198,35 @@ pub fn sunshine_setup(app: State<App>) -> R<()> {
     set(&app, "sunshine", &pass)
 }
 
-fn sunshine_api(app: &App, path: &str, body: Value) -> R<()> {
+// без тела запроса это GET
+fn sunshine_call(app: &App, path: &str, body: Option<Value>) -> R<Value> {
     let pass = get(app, "sunshine");
     if pass.is_empty() { return Err("Сначала нажмите «Настроить»".into()); }
-    let out = Command::new("curl.exe").args(["-sk", "--max-time", "10", "-u", &format!("kohanplay:{pass}"), "-H", "Content-Type: application/json", "-d", &body.to_string(), &format!("https://localhost:47990/api/{path}")])
-        .output().map_err(err)?;
-    let v: Value = serde_json::from_slice(&out.stdout).map_err(|_| "Sunshine не ответил")?;
-    if v["status"] == json!(true) || v["status"] == json!("true") { Ok(()) } else { Err(format!("Sunshine отказал: {v}")) }
+    let mut cmd = Command::new("curl.exe");
+    cmd.args(["-sk", "--max-time", "60", "-u", &format!("kohanplay:{pass}")]);
+    if let Some(body) = body { cmd.args(["-H", "Content-Type: application/json", "-d", &body.to_string()]); }
+    cmd.arg(format!("https://localhost:47990/api/{path}"));
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000);
+    let out = cmd.output().map_err(err)?;
+    serde_json::from_slice(&out.stdout).map_err(|_| "Sunshine не ответил".into())
+}
+
+fn sunshine_api(app: &App, path: &str, body: Value) -> R<()> {
+    let v = sunshine_call(app, path, Some(body))?;
+    if v["status"] == json!(true) || v["status"] == json!("true") { return Ok(()); }
+    Err(match v["error"].as_str() { Some(e) => format!("Sunshine отказал: {e}"), None => "Не подошло. Начните на телефоне заново и введите новый PIN".into() })
 }
 
 #[tauri::command(async)]
 pub fn sunshine_pin(app: State<App>, pin: String) -> R<()> {
-    sunshine_api(&app, "pin", json!({ "pin": pin, "name": "KoHanPlay Remote" }))
+    let mut body = json!({ "pin": pin.trim(), "name": "KoHanPlay Remote" });
+    // новые версии Sunshine требуют номер ожидающего запроса
+    if let Some(list) = sunshine_call(&app, "pin", None).ok().and_then(|v| v["pairings"].as_array().cloned()) {
+        let id = list.last().ok_or("Телефон не ждёт PIN. Нажмите на компьютер в трансляции и, пока код на экране, введите его здесь")?;
+        body["pairing_id"] = id["id"].clone();
+    }
+    sunshine_api(&app, "pin", body)
 }
 
 // добавляет игры в список Moonlight: Sunshine запускает их через KoHanPlay
