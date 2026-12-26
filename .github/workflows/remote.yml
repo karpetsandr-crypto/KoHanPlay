@@ -23,6 +23,21 @@ jobs:
           path: ml
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - name: Встроенный Tailscale
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          mkdir -p ml/app/libs
+          cd android/tunnel
+          go mod init ktunnel
+          go get tailscale.com@latest golang.org/x/mobile/bind@latest
+          go mod tidy
+          go get golang.org/x/mobile/bind
+          go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+          export PATH="$PATH:$(go env GOPATH)/bin"
+          gomobile init
+          gomobile bind -target=android/arm64,android/arm -androidapi 21 -javapkg=com.kohan -ldflags="-s -w" -o ../../ml/app/libs/ktunnel.aar .
       - name: Название и значки
         run: |
           pip install --only-binary=:all: "pillow>=12,<13"
