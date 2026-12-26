@@ -61,7 +61,7 @@ export function Remote() {
         <h2>Игра из чужой сети: по шагам</h2>
         <ol className="steps">
           <li className={info[0] ? "done" : ""}>Ниже включите «Разрешить управление».</li>
-          <li>В блоке «Трансляция» нажмите «Установить», затем «Настроить» (один раз).</li>
+          <li>В блоке «Трансляция» нажмите «Установить», затем «Настроить» (один раз). Для геймпада нажмите «Драйверы геймпада» и перезагрузите ПК.</li>
           <li className={away[0] ? "done" : ""}>Включите «Управление через интернет» и войдите в Tailscale.</li>
           <li>Дома, по Wi-Fi: в телефоне «Добавить по QR».</li>
           <li>В телефоне: «Управление» → «Играть из чужой сети», войдите в тот же аккаунт.</li>
@@ -88,6 +88,7 @@ export function Remote() {
         <div className="bar">
           <button className="act" onClick={() => act("sunshine_install", "Дождитесь конца установки в чёрном окне")}>1. Установить</button>
           <button className="act" onClick={() => act("sunshine_setup", "Настроено")}>2. Настроить</button>
+          <button className="act" onClick={() => act("gamepad_install", "Драйверы установлены. Перезагрузите компьютер.")}>Драйверы геймпада</button>
           <input aria-label="PIN из телефона" placeholder="PIN из телефона" value={pin} onChange={(e) => setPin(e.target.value)} />
           <button className="act" onClick={() => act("sunshine_pin", "Телефон подключён", { pin })}>3. Подключить</button>
           <button className="act" onClick={() => act("sunshine_games", "Игры добавлены в Moonlight")}>4. Добавить игры</button>

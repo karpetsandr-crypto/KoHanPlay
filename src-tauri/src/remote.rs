@@ -189,6 +189,23 @@ pub fn sunshine_install() -> R<()> {
     Command::new("msiexec").arg("/i").arg(&file).spawn().map(|_| ()).map_err(err)
 }
 
+// драйверы виртуального геймпада: ViGEmBus бесплатный, libvirtualhid полностью работает только с лицензией
+#[tauri::command(async)]
+pub fn gamepad_install() -> R<()> {
+    for (url, name) in [
+        ("https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe", "vigembus.exe"),
+        ("https://github.com/LizardByte/libvirtualhid/releases/download/v2026.914.1218.10/libvirtualhid-Windows-AMD64-driver-installer.msi", "libvirtualhid.msi"),
+    ] {
+        let file = std::env::temp_dir().join(name);
+        let reply = ureq::get(url).call().map_err(err)?;
+        std::io::copy(&mut reply.into_reader(), &mut std::fs::File::create(&file).map_err(err)?).map_err(err)?;
+        // start /wait показывает запрос администратора и ждёт конца установки
+        let status = Command::new("cmd").args(["/c", "start", "/wait", ""]).arg(&file).status().map_err(err)?;
+        if !status.success() { return Err(format!("Установка {name} прервана")); }
+    }
+    Ok(())
+}
+
 // задаёт Sunshine свой пароль, чтобы управлять им из лаунчера
 #[tauri::command]
 pub fn sunshine_setup(app: State<App>) -> R<()> {
