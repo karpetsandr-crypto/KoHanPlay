@@ -47,3 +47,8 @@ text = text.replace("</application>", """    <activity android:name=".RemoteActi
         </activity>
     </application>""")
 open(m, "w", encoding="utf-8").write(text)
+# библиотека, которая нужна сканеру QR
+with open("app/build.gradle", "a") as f:
+    f.write("\ndependencies {\n    implementation 'androidx.core:core:1.13.1'\n}\n")
+with open("gradle.properties", "a") as f:
+    f.write("\nandroid.useAndroidX=true\n")
