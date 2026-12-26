@@ -53,6 +53,7 @@ fn insert(app: &App, list: Vec<sources::Found>) -> R<usize> {
 fn scan(app: State<App>) -> R<usize> {
     let mut list = sources::epic();
     list.extend(sources::gog());
+    list.extend(sources::ubisoft());
     if let Some(root) = steam::root() {
         list.extend(steam::games(&root).into_iter().map(|(id, name)| sources::Found { kind: "steam", target: id, name, dir: String::new() }));
     }
@@ -200,6 +201,11 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
                 c.arg(format!("com.epicgames.launcher://apps/{target}?action=launch&silent=true"));
                 c
             }
+            "ubisoft" => {
+                let mut c = Command::new("explorer");
+                c.arg(format!("uplay://launch/{target}/0"));
+                c
+            }
             _ if admin => return elevated(&target, &args, &dir),
             _ => {
                 let mut c = Command::new(&target);
@@ -207,7 +213,7 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
                 c
             }
         };
-        if kind != "epic" && !args.is_empty() {
+        if kind != "epic" && kind != "ubisoft" && !args.is_empty() {
             #[cfg(windows)]
             std::os::windows::process::CommandExt::raw_arg(&mut cmd, &args);
             #[cfg(not(windows))]
@@ -396,7 +402,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

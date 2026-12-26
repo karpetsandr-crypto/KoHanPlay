@@ -11,6 +11,7 @@ import { load, warnings } from "./settings";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { Optimize } from "./Optimize";
 import { Remote } from "./Remote";
+import { News } from "./News";
 import { Library } from "./Library";
 
 const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Remote"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
@@ -37,8 +38,7 @@ function Pc() {
       ))}</div>
       <svg className="spark" viewBox="0 0 39 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={load.map((y, x) => `${x},${100 - y}`).join(" ")} /></svg>
       {gpu && <p>{gpu}</p>}
-      {v[4] != null && <p>Температура GPU: <strong>{v[4]} °C</strong></p>}
-      {v[5] != null && <p>Мощность GPU: <strong>{v[5]} Вт</strong></p>}
+      <div className="facts">{v[4] != null && <p>Температура GPU<strong>{v[4]} °C</strong></p>}{v[5] != null && <p>Энергопотребление<strong>{v[5]} Вт</strong></p>}</div>
     </section>
   );
 }
@@ -55,6 +55,12 @@ function useZoom() {
   const zoom = mode === "auto" ? Math.min(1.6, Math.max(0.75, Math.min(size[0] / 1280, size[1] / 760))) : +mode;
   const change = (m: string) => { setMode(m); localStorage.setItem("zoom2", m); };
   return { mode, zoom, change };
+}
+
+function Count() {
+  const [n, setN] = useState(0);
+  useEffect(() => { const load = () => invoke<unknown[]>("list").then((g) => setN(g.length)).catch(() => {}); load(); const i = setInterval(load, 10000); return () => clearInterval(i); }, []);
+  return <><span>Игр в библиотеке: {n}</span><span className="slogan">KoHanPlay: больше, чем лаунчер!</span></>;
 }
 
 function App() {
@@ -99,6 +105,7 @@ function App() {
         {menu.map(([id, Icon, label]) => (
           <button key={id} aria-current={id === page ? "page" : undefined} onClick={() => setPage(id)}><Icon size={20} />{label}</button>
         ))}
+        <div className="promo"><strong>KoHanPlay</strong>Твой игровой помощник на каждый день</div>
       </nav>
       <div className="top" data-tauri-drag-region>
         <button aria-label="Свернуть" onClick={() => win.minimize()}><Minus size={16} /></button>
@@ -117,7 +124,7 @@ function App() {
             <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             <Extra tab={tab} />
-            <p>Версия 0.9.0</p>
+            <p>Версия 0.9.2</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -126,15 +133,16 @@ function App() {
         ) : page === "monitor" ? (
           <Monitor />
         ) : (
-          <Library key={page} home={page === "home"} all={() => setPage("library")} />
+          <Library key={page} home={page === "home"} all={() => setPage("library")} go={setPage} />
         )}
       </main>
       <aside>
         <Pc />
         <LastSession />
+        <News />
       </aside>
       <footer>
-        <span>{status}</span><span>Версия 0.9.0</span>
+        <span><i className="ok" />{status}</span><span>Версия: 0.9.2</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

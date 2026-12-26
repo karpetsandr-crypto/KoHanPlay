@@ -1,5 +1,39 @@
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { invoke } from "@tauri-apps/api/core";
+
+const rule = `"nodeAttrs": [
+    {"target": ["autogroup:member"], "attr": ["funnel"]},
+],`;
+const page = (url: string) => invoke("pc_fix", { id: "open", value: url });
+
+function Wizard({ error, retry }: { error: string; retry: () => void }) {
+  const funnel = /funnel.*attribute/i.test(error);
+  const https = /HTTPS must/i.test(error);
+  if (!funnel && !https) return <p>{error}</p>;
+  return (
+    <>
+      <p><strong>{https ? "Шаг 2 из 3: включите HTTPS" : "Шаг 3 из 3: разрешите доступ из интернета"}</strong></p>
+      <p>{https ? "Откройте страницу, внизу в разделе HTTPS Certificates нажмите Enable HTTPS." : "Скопируйте текст. Откройте страницу, вставьте его сразу после первой скобки { и нажмите Save."}</p>
+      <div className="bar">
+        {funnel && <button className="act" onClick={() => navigator.clipboard.writeText(rule)}>Скопировать текст</button>}
+        <button className="act" onClick={() => page(https ? "https://login.tailscale.com/admin/dns" : "https://login.tailscale.com/admin/acls/file")}>Открыть страницу</button>
+        <button className="primary" onClick={retry}>Готово, проверить</button>
+      </div>
+    </>
+  );
+}
+
+function Qr({ home, away, code }: { home: string; away: string; code: number }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    invoke<string>("pc_name").then((name) => {
+      const q = new URLSearchParams({ name, url: home, away, code: String(code) });
+      return QRCode.toDataURL(`kohan://add?${q}`, { width: 220, margin: 2 });
+    }).then(setSrc);
+  }, [home, away, code]);
+  return src ? <img src={src} width={220} height={220} alt="QR-код для подключения телефона" /> : null;
+}
 
 export function Remote() {
   const [info, setInfo] = useState<[boolean, string, number] | null>(null);
@@ -14,6 +48,10 @@ export function Remote() {
   const [on, setOn] = useState(() => localStorage.getItem("away") === "1");
   useEffect(() => { const i = setInterval(() => invoke<[string, string]>("tunnel_info").then(setAway), 2000); return () => clearInterval(i); }, []);
   const toggle = (v: boolean) => { setOn(v); localStorage.setItem("away", v ? "1" : "0"); act(v ? "tunnel_start" : "tunnel_stop_cmd", "Готово"); };
+  const [far, setFar] = useState("");
+  const need = away[1].includes("HTTPS must be enabled") ? 1 : away[1].includes("funnel") ? 2 : 0;
+  const rule = '"nodeAttrs": [\n    {"target": ["autogroup:member"], "attr": ["funnel"]},\n],';
+  const openUrl = (value: string) => invoke("pc_fix", { id: "open", value });
   const link = away[1].match(/https:\/\/\S+/)?.[0];
   if (!info) return null;
   return (
@@ -22,14 +60,16 @@ export function Remote() {
       <section className="panel">
         <h2>Управление с телефона</h2>
         <label className="check"><input type="checkbox" checked={info[0]} onChange={(e) => act("remote_enable", "Готово", { on: e.target.checked })} />Разрешить управление (выключение отвязывает все телефоны)</label>
+        {info[0] && <><p>На телефоне нажмите «Добавить по QR» и наведите камеру:</p><Qr home={info[1]} away={away[0]} code={info[2]} /></>}
         {info[0] && <p>Адрес: <strong>{info[1]}</strong><br />Код: <strong>{info[2]}</strong><br />Телефон должен быть в той же сети. Если Windows спросит, разрешите доступ в частных сетях.</p>}
       </section>
       {info[0] && <section className="panel">
         <h2>Доступ из чужой сети</h2>
         <label className="check"><input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />Управление через интернет (нужен бесплатный аккаунт Tailscale)</label>
         {away[0] && <p>Готово: <strong>{away[0]}</strong><br />Телефон получит адрес сам, когда один раз подключится дома.</p>}
-        {!away[0] && away[1] && <p>{away[1]}</p>}
-        {!away[0] && link && <button className="act" onClick={() => invoke("pc_fix", { id: "open", value: link })}>Открыть страницу</button>}
+        {!away[0] && on && away[1] && <Wizard error={away[1]} retry={() => act("tunnel_start", "Проверяю…")} />}
+        {!away[0] && link && !/Funnel not/.test(away[1]) && <p><strong>Шаг 1 из 3: войдите в Tailscale</strong> <button className="act" onClick={() => page(link)}>Войти</button></p>}
+        {away[0] && <button className="act" onClick={() => act("remote_pair_away", "5 минут: введите в телефоне внешний адрес и код из этого раздела")}>Привязать телефон из чужой сети</button>}
       </section>}
       <section className="panel">
         <h2>Трансляция (Sunshine)</h2>

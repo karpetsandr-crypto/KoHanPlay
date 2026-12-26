@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-type Specs = { vram: number; ram: number; width: number; height: number; hz: number };
+export type Specs = { vram: number; ram: number; width: number; height: number; hz: number };
 type Check = { id: string; title: string; current: string; value: string; target: string; ok: boolean; button: string };
 type Boost = { apps: string[]; force: boolean; reopen: boolean };
 const presets = ["Низкие", "Средние", "Высокие", "Ультра"];
@@ -20,7 +20,7 @@ function tier(name: string, vram: number) {
   return vram >= 12 ? 2 : vram >= 6 ? 1 : 0;
 }
 
-function advise(game: string, gpu: string, s: Specs, goal: string) {
+export function advise(game: string, gpu: string, s: Specs, goal: string) {
   let level = tier(gpu, s.vram);
   if (s.height > 1100) level--;
   if (s.height > 1600) level--;

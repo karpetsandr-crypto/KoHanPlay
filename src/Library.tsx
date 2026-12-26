@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { advise, Specs } from "./Optimize";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Plus, Search, FolderOpen, Monitor, Play, Star, Settings2, CheckSquare } from "lucide-react";
+import { Plus, Search, FolderOpen, Play, Star, Settings2, CheckSquare, Gamepad2, Rocket, Wifi, MonitorCheck, CheckCircle2, Sparkles } from "lucide-react";
 
 type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Edit = { id: number; name: string; args: string; fav: boolean; admin: boolean; cover: string | null };
 type Found = [name: string, target: string, dir: string, likely: boolean];
 
 const time = (s: number) => (s < 60 ? "ещё не играли" : s < 3600 ? `${Math.floor(s / 60)} мин` : `${(s / 3600).toFixed(1)} ч`);
-const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : "С диска");
-const filters = ["Все", "Steam", "Epic", "С диска", "Избранное"];
+const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : k === "ubisoft" ? "Ubisoft" : "С диска");
+const filters = ["Все", "Steam", "Epic", "Ubisoft", "С диска", "Избранное"];
 
 function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -17,7 +18,22 @@ function Cover({ id, name, version }: { id: number; name: string; version: numbe
   return src ? <img className="cover" src={src} alt="" /> : <div className="cover letter">{name.slice(0, 1)}</div>;
 }
 
-export function Library({ home, all }: { home: boolean; all: () => void }) {
+function Advice({ id, name, version, more }: { id: number; name: string; version: number; more: () => void }) {
+  const [tips, setTips] = useState<string[]>([]);
+  useEffect(() => {
+    Promise.all([invoke<Specs>("specs"), invoke<string | null>("gpu_name")]).then(([s, g]) => setTips(advise(name, g ?? "", s, "60").slice(0, 3))).catch(() => {});
+  }, [name]);
+  return (
+    <section className="panel rec">
+      <h2><Sparkles size={18} /> Рекомендации для {name}</h2>
+      <div><Cover id={id} name={name} version={version} />
+        <ul>{tips.map((t) => <li key={t}><CheckCircle2 size={16} />{t}</li>)}</ul></div>
+      <button className="primary" onClick={more}>Все настройки под ваш ПК</button>
+    </section>
+  );
+}
+
+export function Library({ home, all, go }: { home: boolean; all: () => void; go: (page: "optimize" | "remote") => void }) {
   const [games, setGames] = useState<Game[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Все");
@@ -129,6 +145,7 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
                 <button className="tile" title={g[1]} onClick={() => (marked ? setMarked(marked.includes(g[0]) ? marked.filter((x) => x !== g[0]) : [...marked, g[0]]) : setSelected(g[0]))}>
                   <Cover id={g[0]} name={g[1]} version={version} />
                 </button>
+                {home && <button className="fav" aria-label="Избранное" aria-pressed={g[4]} onClick={() => run("save", { id: g[0], name: g[1], args: g[2], fav: !g[4], admin: g[8], cover: null })}><Star size={14} fill={g[4] ? "currentColor" : "none"} /></button>}
                 {!marked && <button className="go" aria-label={`Играть: ${g[1]}`} disabled={g[7]} onClick={() => play(g[0])}><Play size={16} /></button>}
                 <h3>{g[1]}</h3>
               </article>
@@ -148,12 +165,26 @@ export function Library({ home, all }: { home: boolean; all: () => void }) {
           </section>
         )}
       </div>
-      <div className="quick">
-        <button onClick={addExe}><Plus />Добавить игру</button>
-        <button onClick={scan}><Search />Steam, Epic, GOG</button>
-        <button onClick={scanFolder}><FolderOpen />Папка с играми</button>
-        {home && <button onClick={() => invoke("toggle_overlay")}><Monitor />Оверлей</button>}
-      </div>
+      {home ? (
+        <div className="bottom">
+          <section className="panel"><h2>Быстрые действия</h2>
+            <div className="tiles">
+              <button onClick={() => go("optimize")}><Rocket />Оптимизация игр</button>
+              <button disabled={!current || current[7]} onClick={() => current && play(current[0])}><Gamepad2 />Запуск игры</button>
+              <button onClick={() => go("optimize")}><MonitorCheck />Проверка системы</button>
+              <button onClick={() => go("remote")}><Wifi />Удалённый гейминг</button>
+            </div>
+          </section>
+          {current && <Advice id={current[0]} name={current[1]} version={version} more={() => go("optimize")} />}
+        </div>
+      ) : null}
+      {(!home || games.length === 0) && (
+        <div className="quick">
+          <button onClick={addExe}><Plus />Добавить игру</button>
+          <button onClick={scan}><Search />Найти в лаунчерах</button>
+          <button onClick={scanFolder}><FolderOpen />Папка с играми</button>
+        </div>
+      )}
     </>
   );
 }

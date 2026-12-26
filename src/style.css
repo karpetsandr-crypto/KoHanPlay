@@ -127,3 +127,35 @@ nav button[aria-current]{background:linear-gradient(90deg,#7a1ee8aa,#7a1ee822);b
 .ring{width:clamp(78px,7vw,120px)}
 @media(max-width:1150px){.app{grid-template-columns:68px minmax(0,1fr) 230px}nav{padding:12px 8px}nav button{justify-content:center;font-size:0;gap:0;padding:12px 0}.brand span{display:none}.brand img{width:44px}.split{grid-template-columns:1fr}}
 @media(max-width:860px){.app{grid-template-columns:60px minmax(0,1fr)}aside{display:none}.hero img{display:none}}
+
+/* композиция главной по концепту */
+body{background:radial-gradient(900px 500px at 55% -5%,#3b0f8a,transparent),radial-gradient(600px 400px at 0% 100%,#14106a,transparent),#070718}
+.panel,.hero{border-color:#7b4dff77;box-shadow:0 0 22px #5a1ec833,inset 0 0 30px #4a1ab81f}
+nav button{min-height:46px}nav button svg{color:#b98cff;filter:drop-shadow(0 0 6px #9b3cff)}nav button[aria-current] svg{color:#fff}
+.promo{margin-top:auto;padding:14px;border-radius:16px;border:1px solid var(--line);border-bottom:3px solid var(--magenta);background:linear-gradient(160deg,#2a1070,#10103a);font-size:12px;color:var(--muted);display:grid;gap:4px}.promo strong{color:var(--magenta);font-size:17px}
+.fav{position:absolute;top:6px;right:6px;padding:5px;display:grid;background:#0009;color:#fff;border-radius:50%}
+.bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tiles button{display:grid;justify-items:center;align-content:center;gap:10px;min-height:118px;padding:8px;text-align:center;font-size:14px;color:#fff;border:1px solid #ffffff22;background:linear-gradient(160deg,#8a4a12,#3a1348)}
+.tiles button svg{width:34px;height:34px;color:var(--cyan)}
+.tiles button:nth-child(2){background:linear-gradient(160deg,#4a20b8,#1c1050)}.tiles button:nth-child(3){background:linear-gradient(160deg,#0d6078,#101c48)}.tiles button:nth-child(4){background:linear-gradient(160deg,#5a1a9a,#1c1050)}
+.rec h2{display:flex;gap:8px;align-items:center;font-size:17px}.rec>div{display:flex;gap:12px}.rec .cover{width:84px;height:112px;flex:none}
+.rec ul{list-style:none;display:grid;gap:6px;font-size:13px;align-content:start}.rec li{margin:0;display:flex;gap:6px;line-height:1.35}.rec li svg{color:var(--ok);flex:none}
+.facts{display:flex;justify-content:space-between;gap:10px}.facts p{display:grid;font-size:12px}.facts strong{font-size:19px;color:var(--text)}
+.ok{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:7px}
+.slogan{margin-left:auto;color:var(--magenta)}footer .slogan~button{margin-left:12px}
+@media(max-width:1150px){.promo,.slogan{display:none}.tiles{grid-template-columns:repeat(2,1fr)}}
+.news ul{font-size:13px;color:var(--muted)}.news li{line-height:1.45}aside>.panel{flex:none}
+
+/* объёмные неоновые значки: плашка с бликом, гранью и свечением, без картинок */
+nav button svg,.tiles button svg,.quick button svg{box-sizing:content-box;color:#fff;border-radius:11px;background:radial-gradient(circle at 30% 18%,#ffffffb0,transparent 38%),linear-gradient(160deg,var(--c1,#b56bff),var(--c2,#4a14b8));box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -3px 4px #00000066,0 3px 0 #1c0a52,0 0 14px var(--c1,#9b3cff);filter:none;stroke-width:2.4}
+nav button svg{padding:6px;flex:none}
+nav button:nth-of-type(3) svg{--c1:#38d4ff;--c2:#1748b8}
+nav button:nth-of-type(4) svg{--c1:#d76bff;--c2:#6a14a8}
+nav button:nth-of-type(5) svg{--c1:#44e6a8;--c2:#0c6a62}
+nav button[aria-current] svg{--c1:#ff7ae8;--c2:#7a1ee8}
+.tiles button svg{width:30px;height:30px;padding:12px;border-radius:18px;--c1:#ffb347;--c2:#c2410c}
+.tiles button:nth-child(2) svg{--c1:#a98bff;--c2:#4320c0}
+.tiles button:nth-child(3) svg{--c1:#4fe3ff;--c2:#0b6c99}
+.tiles button:nth-child(4) svg{--c1:#e07bff;--c2:#7019b0}
+.quick button svg{padding:8px}

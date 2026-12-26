@@ -49,6 +49,24 @@ pub fn gog() -> Vec<Found> {
     Vec::new()
 }
 
+// Ubisoft Connect: установленные игры записаны в реестре, название берём из папки
+pub fn ubisoft() -> Vec<Found> {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+        if let Ok(k) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs") {
+            return k.enum_keys().flatten().filter_map(|id| {
+                let dir: String = k.open_subkey(&id).ok()?.get_value("InstallDir").ok()?;
+                let path = Path::new(dir.trim_end_matches(['/', '\\']));
+                if !path.is_dir() { return None; }
+                let name = path.file_name()?.to_string_lossy().into_owned();
+                Some(Found { kind: "ubisoft", target: id, name, dir })
+            }).collect();
+        }
+    }
+    Vec::new()
+}
+
 // обложка из Steam, только при точном совпадении названия
 pub fn online_cover(name: &str) -> Option<Vec<u8>> {
     let clean = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();

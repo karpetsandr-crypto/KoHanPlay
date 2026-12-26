@@ -26,6 +26,10 @@ banner.save("app/src/main/res/drawable-xhdpi/atv_banner.png")
 # экран «Мой ПК»
 import shutil
 shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "RemoteActivity.java"), "app/src/main/java/com/limelight/")
+# сканер QR (ZXing, лицензия Apache-2.0)
+with open("app/build.gradle", "a") as f:
+    f.write("\ndependencies {\n    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'\n}\n")
+
 # один значок: главным становится экран KoHanPlay, трансляция открывается из него
 m = "app/src/main/AndroidManifest.xml"
 text = open(m, encoding="utf-8").read()

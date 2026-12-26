@@ -39,6 +39,15 @@ pub fn tunnel_stop_cmd() { tunnel_stop() }
 #[tauri::command]
 pub fn tunnel_info() -> (String, String) { AWAY.lock().map(|a| a.clone()).unwrap_or_default() }
 
+// разрешение привязать телефон через интернет: время открытия и число ошибок
+static WINDOW: Mutex<Option<(std::time::Instant, u8)>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn remote_pair_away() -> R<()> {
+    *WINDOW.lock().map_err(err)? = Some((std::time::Instant::now(), 0));
+    Ok(())
+}
+
 static PAIR: Mutex<(u32, u8)> = Mutex::new((0, 0)); // код и число ошибок
 
 fn random() -> u64 { let mut b = [0u8; 8]; let _ = getrandom::getrandom(&mut b); u64::from_le_bytes(b) }
@@ -74,6 +83,9 @@ pub fn serve(handle: AppHandle) {
     }
 }
 
+#[tauri::command]
+pub fn pc_name() -> String { std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Мой ПК".into()) }
+
 fn answer(handle: AppHandle, mut s: TcpStream, internet: bool) -> std::io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut data = Vec::new();
@@ -92,6 +104,8 @@ fn answer(handle: AppHandle, mut s: TcpStream, internet: bool) -> std::io::Resul
     let app = handle.state::<App>();
     let (kind, out) = if get(&app, "remote") != "1" {
         ("text/plain", "Управление выключено в KoHanPlay".to_string())
+    } else if data.starts_with(b"GET /who") {
+        ("application/json", json!({ "name": pc_name() }).to_string())
     } else if data.starts_with(b"POST /api") {
         ("application/json", api(&handle, serde_json::from_str(&body).unwrap_or(Value::Null), internet).unwrap_or_else(|e| json!({ "error": e })).to_string())
     } else {
@@ -104,12 +118,20 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
     let app = handle.state::<App>();
     let cmd = q["cmd"].as_str().unwrap_or("");
     if cmd == "pair" {
-        if internet { return Err("Первое подключение делается дома, в своей сети".into()); }
+        let mut window = WINDOW.lock().map_err(err)?;
+        if internet {
+            match window.as_mut() {
+                // 5 минут и не больше 5 попыток, чтобы код нельзя было подобрать
+                Some((since, tries)) if since.elapsed() < Duration::from_secs(300) && *tries < 5 => *tries += 1,
+                _ => return Err("В лаунчере нажмите «Привязать телефон из чужой сети»".into()),
+            }
+        }
         let mut p = PAIR.lock().map_err(err)?;
         if p.0 != 0 && q["code"].as_str() == Some(p.0.to_string().as_str()) {
             let mut token = get(&app, "token");
             if token.is_empty() { token = format!("{:016x}{:016x}", random(), random()); set(&app, "token", &token)?; }
             *p = (new_code(), 0);
+            *window = None;
             return Ok(json!({ "token": token }));
         }
         p.1 += 1;
@@ -159,9 +181,12 @@ fn sunshine_exe() -> R<String> {
     if std::path::Path::new(&exe).is_file() { Ok(exe) } else { Err("Sunshine не установлен".into()) }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sunshine_install() -> R<()> {
-    Command::new("cmd").args(["/c", "start", "", "cmd", "/k", "winget install --id LizardByte.Sunshine -e"]).spawn().map(|_| ()).map_err(err)
+    let file = std::env::temp_dir().join("sunshine-installer.msi");
+    let reply = ureq::get("https://github.com/LizardByte/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-installer.msi").call().map_err(err)?;
+    std::io::copy(&mut reply.into_reader(), &mut std::fs::File::create(&file).map_err(err)?).map_err(err)?;
+    Command::new("msiexec").arg("/i").arg(&file).spawn().map(|_| ()).map_err(err)
 }
 
 // задаёт Sunshine свой пароль, чтобы управлять им из лаунчера

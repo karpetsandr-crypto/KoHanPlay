@@ -5,20 +5,20 @@ h1{font-size:26px;margin-bottom:14px}h1 b{color:#b73eff}button,input{font:inheri
 #s{display:grid;grid-template-columns:1fr 1fr;gap:12px}#s div{background:#131130;border:1px solid #8a5cff55;border-radius:18px;padding:16px;color:#9d98c4}#s b{display:block;font-size:30px;color:#26caff}
 .col{display:grid;gap:12px;margin-top:14px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px;background:#0d0b26f2}nav button{flex:1}nav [aria-pressed=true]{background:#7a1ee8}[hidden]{display:none!important}</style>
 <h1>KoHan<b>Play</b></h1><p id="m" role="status"></p>
-<div id="login" class="col" hidden><p>Введите код из лаунчера (раздел Remote)</p><input id="c" inputmode="numeric" placeholder="6 цифр"><button class="p" onclick="pair()">Подключить</button></div>
+<div id="login" class="col" hidden><p>Введите код из лаунчера (раздел Remote). Из чужой сети сначала нажмите там «Привязать телефон из чужой сети».</p><input id="c" inputmode="numeric" placeholder="Код"><button class="p" onclick="pair()">Подключить</button></div>
 <main id="main" hidden><section id="t0"><div id="g"></div></section><section id="t1" hidden><div id="s"></div></section>
-<section id="t2" class="col" hidden><button class="p app" onclick="Android.stream()">Открыть трансляцию</button><button onclick="go('overlay')">Оверлей на ПК</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><button onclick="power('shutdown','Выключить ПК?')">Выключить</button><button class="app" onclick="Android.settings()">Подключение: своя или чужая сеть</button></section>
+<section id="t2" class="col" hidden><button class="p app" onclick="Android.stream()">Открыть трансляцию</button><button onclick="go('overlay')">Оверлей на ПК</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><button onclick="power('shutdown','Выключить ПК?')">Выключить</button><button class="app" onclick="Android.settings()">Компьютеры и подключение</button></section>
 <nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Мой ПК</button><button onclick="tab(2)">Управление</button></nav></main>
 <script>
 const $=id=>document.getElementById(id),app=window.Android,covers={};let shown="";
 const token=()=>app?app.token():localStorage.token||"";
 const call=async q=>(await fetch("/api",{method:"POST",body:JSON.stringify({...q,token:token()})})).json();
-async function pair(){const r=await call({cmd:"pair",code:$("c").value.trim()});if(r.token){app?app.saveToken(r.token):localStorage.token=r.token;load()}else $("m").textContent=r.error}
+async function pair(){$("m").textContent="Проверяю…";try{const r=await call({cmd:"pair",code:$("c").value.replace(/\s/g,"")});if(r.token){app?app.saveToken(r.token):localStorage.token=r.token;$("m").textContent="Подключено";await load()}else $("m").textContent=r.error}catch(e){$("m").textContent="Нет связи с ПК: "+e.message}}
 async function go(cmd,id){const r=await call({cmd,id});$("m").textContent=r.error||"";load()}
 function power(c,t){if(confirm(t))go(c)}
 function tab(i){[0,1,2].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";$("main").hidden=!r.games;if(!r.games)return;
+async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";if(r.error==="pair"&&app){const c=app.takeCode();if(c){$("c").value=c;pair();return}}if(r.error&&r.error!=="pair")$("m").textContent=r.error;$("main").hidden=!r.games;if(!r.games)return;
 if(app&&r.away)app.saveAway(r.away);$("s").textContent="";[["CPU","%"],["RAM","%"],["GPU","%"],["VRAM","%"],["Температура","°"],["Мощность"," Вт"],["FPS",""]].forEach(([n,u],i)=>{if(r.stats[i]!=null){const d=el("div",n,$("s"));el("b",r.stats[i]+u,d)}});
 const key=JSON.stringify(r.games);if(key===shown)return;shown=key;$("g").textContent="";
 for(const g of r.games){const d=el("div","",$("g")),img=el("img","",d);img.alt="";el("span",g.name,d);const b=el("button",g.running?"Закрыть":"▶ Играть",d);b.className=g.running?"":"p";b.onclick=()=>{if(!g.running||confirm("Закрыть игру? Несохранённое пропадёт."))go(g.running?"stop":"play",g.id)};
