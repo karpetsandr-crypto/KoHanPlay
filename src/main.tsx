@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { check, Update } from "@tauri-apps/plugin-updater";
-import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Puzzle, BarChart3, Minus, Square, X } from "lucide-react";
+import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Network, Puzzle, BarChart3, Minus, Square, X } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Monitor, Overlay, useGpu } from "./Monitor";
@@ -12,9 +12,10 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { Optimize } from "./Optimize";
 import { Remote } from "./Remote";
 import { News } from "./News";
+import { Lan } from "./Lan";
 import { Library } from "./Library";
 
-const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Remote"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
+const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Remote"], ["lan", Network, "Локальная сеть"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
 type Page = (typeof menu)[number][0];
 
 const stored = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
@@ -130,10 +131,12 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.11.1</p>
+            <p>Версия 0.12.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
+        ) : page === "lan" ? (
+          <Lan />
         ) : page === "remote" ? (
           <Remote />
         ) : page === "monitor" ? (
@@ -148,7 +151,7 @@ function App() {
         <News />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.11.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.12.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

@@ -19,6 +19,7 @@
 - **Мониторинг:** загрузка CPU, GPU, RAM, VRAM; температура видеокарты, для NVIDIA также мощность. Оверлей с FPS.
 - **Оптимизация:** ориентировочные настройки графики под ваш ПК, проверка системы, закрытие лишних программ на время игры.
 - **Телефон:** мониторинг, запуск и закрытие игр, сон и выключение ПК, несколько компьютеров.
+- **Локальная сеть:** игра с друзьями по названию сети и паролю, без аккаунтов (EasyTier).
 - **Трансляция игр:** через Sunshine на ПК и клиент на базе Moonlight.
 
 ## Как подключить телефон
@@ -55,6 +56,7 @@
 | [Moonlight for Android](https://github.com/moonlight-stream/moonlight-android) (основа приложения) | GPL-3.0 |
 | [Sunshine](https://github.com/LizardByte/Sunshine) (скачивается отдельно) | GPL-3.0 |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS) | MIT |
+| [EasyTier](https://github.com/EasyTier/EasyTier), Wintun, WinDivert (локальная сеть) | см. их репозитории |
 | [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
 | [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) | Apache-2.0 |
 | [Tauri](https://tauri.app) | MIT / Apache-2.0 |

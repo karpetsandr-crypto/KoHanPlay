@@ -1,0 +1,3 @@
+EasyTier https://github.com/EasyTier/EasyTier (license in the repository)
+Wintun https://www.wintun.net
+WinDivert https://github.com/basil00/WinDivert (LGPL-3.0 / GPL-2.0)
