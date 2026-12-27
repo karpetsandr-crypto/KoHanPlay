@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { GamePage } from "./GamePage";
-import { advise, Specs } from "./Optimize";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Plus, Search, FolderOpen, Play, Star, Settings2, CheckSquare, Gamepad2, Rocket, Wifi, MonitorCheck, CheckCircle2, Sparkles } from "lucide-react";
 
@@ -20,17 +19,20 @@ function Cover({ id, name, version }: { id: number; name: string; version: numbe
   return src ? <img className="cover" src={src} alt="" /> : <div className="cover letter">{name.slice(0, 1)}</div>;
 }
 
-function Advice({ id, name, version, more }: { id: number; name: string; version: number; more: () => void }) {
-  const [tips, setTips] = useState<string[]>([]);
-  useEffect(() => {
-    Promise.all([invoke<Specs>("specs"), invoke<string | null>("gpu_name")]).then(([s, g]) => setTips(advise(name, g ?? "", s, "60").slice(0, 3))).catch(() => {});
-  }, [name]);
+const hours = (sec: number) => (sec < 3600 ? `${Math.round(sec / 60)} мин` : `${(sec / 3600).toFixed(1)} ч`);
+
+function Stats({ games }: { games: Game[] }) {
+  const [week, setWeek] = useState<[string, number][]>([]);
+  useEffect(() => { invoke<[string, number][]>("week").then(setWeek).catch(() => {}); }, [games]);
+  const total = week.reduce((a, w) => a + w[1], 0);
+  const list: [string, number][] = week.length ? week.slice(0, 5) : games.filter((g) => g[5] >= 60).sort((a, b) => b[5] - a[5]).slice(0, 5).map((g) => [g[1], g[5]]);
   return (
-    <section className="panel rec">
-      <h2><Sparkles size={18} /> Рекомендации для {name}</h2>
-      <div><Cover id={id} name={name} version={version} />
-        <ul>{tips.map((t) => <li key={t}><CheckCircle2 size={16} />{t}</li>)}</ul></div>
-      <button className="primary" onClick={more}>Все настройки под ваш ПК</button>
+    <section className="panel">
+      <div className="bar head"><h2>Моя статистика</h2><span>{week.length ? `за 7 дней: ${hours(total)}` : "за всё время"}</span></div>
+      {!list.length && <p>Появится после первой игры.</p>}
+      {list.map(([n, sec]) => (
+        <div key={n}><div className="bar head"><span>{n}</span><span>{hours(sec)}</span></div><div className="meter" style={{ width: `${(sec / list[0][1]) * 100}%` }} /></div>
+      ))}
     </section>
   );
 }
@@ -40,6 +42,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Все");
   const [sort, setSort] = useState("recent");
+  const [menu, setMenu] = useState(false);
   const [card, setCard] = useState<number | null>(null);
   const [size, setSize] = useState(() => localStorage.getItem("cover") ?? "150");
   const [selected, setSelected] = useState<number | null>(null);
@@ -94,7 +97,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   let shown = games.filter((g) => g[1].toLowerCase().includes(query.toLowerCase()));
   if (!home && filter !== "Все") shown = shown.filter((g) => (filter === "Избранное" ? g[4] : source(g[3]) === filter));
   shown = [...shown].sort((a, b) => (sort === "name" ? a[1].localeCompare(b[1]) : sort === "time" ? b[5] - a[5] : b[6] - a[6]));
-  if (home && !query) shown = shown.slice(0, 6);
+  if (home && !query) shown = shown.slice(0, 24);
   const openEdit = (g: Game) => setEdit({ id: g[0], name: g[1], args: g[2], fav: g[4], admin: g[8], cover: null });
 
   const shownCard = games.find((g) => g[0] === card);
@@ -106,10 +109,22 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
       {message && <p role="status">{message}</p>}
       {home && (
         <header className="hero">
-          <h1>KoHan<b>Play</b></h1>
-          <p>Играйте. Оптимизируйте. Наслаждайтесь.</p>
-          {current && <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена: " : "Запустить "}{current[1]}</button>}
-          <div className="dots">{recent.slice(0, 5).map((g) => <button key={g[0]} aria-label={g[1]} title={g[1]} aria-pressed={g[0] === current?.[0]} onClick={() => setSelected(g[0])} />)}</div>
+          <p>{current ? "Продолжить играть" : "Играйте. Оптимизируйте. Наслаждайтесь."}</p>
+          <h1>{current ? current[1] : <>KoHan<b>Play</b></>}</h1>
+          {current && (
+            <div className="split-button">
+              <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена" : "Играть"}</button>
+              <button className="primary" aria-label="Выбрать другую игру" aria-expanded={menu} onClick={() => setMenu(!menu)}>▼</button>
+              <button className="chip" onClick={() => setCard(current[0])}>Об игре</button>
+            </div>
+          )}
+          {menu && (
+            <div className="pick">
+              {[...new Set([...recent.slice(0, 5), ...games.filter((g) => g[4])])].map((g) => (
+                <button key={g[0]} onClick={() => { setSelected(g[0]); setMenu(false); }}>{g[4] ? "★ " : ""}{g[1]}</button>
+              ))}
+            </div>
+          )}
           <img src="/girl.jpg" alt="" />
         </header>
       )}
@@ -161,19 +176,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
           </div>
         </section>
       </div>
-      {home ? (
-        <div className="bottom">
-          <section className="panel"><h2>Быстрые действия</h2>
-            <div className="tiles">
-              <button onClick={() => go("optimize")}><Rocket />Оптимизация игр</button>
-              <button disabled={!current || current[7]} onClick={() => current && play(current[0])}><Gamepad2 />Запуск игры</button>
-              <button onClick={() => go("optimize")}><MonitorCheck />Проверка системы</button>
-              <button onClick={() => go("remote")}><Wifi />Удалённый гейминг</button>
-            </div>
-          </section>
-          {current && <Advice id={current[0]} name={current[1]} version={version} more={() => go("optimize")} />}
-        </div>
-      ) : null}
+      {home && <Stats games={games} />}
       {(!home || games.length === 0) && (
         <div className="quick">
           <button onClick={addExe}><Plus />Добавить игру</button>

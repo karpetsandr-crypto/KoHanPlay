@@ -188,3 +188,12 @@ aside[hidden]{display:none}
 .charts svg{height:clamp(70px,13vh,160px);border-bottom:1px solid var(--line);background:linear-gradient(transparent 49%,#ffffff0d 50%,transparent 51%)}
 @media(max-width:860px){.app[data-page=monitor] main{grid-column:2}.charts.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 main>[role=status]{position:sticky;top:0;z-index:15;background:#1b1245;border:1px solid var(--warn);border-radius:10px;padding:10px 14px}
+
+/* главная: продолжить играть и два ряда библиотеки */
+.hero{overflow:visible}.hero img{border-radius:0 18px 18px 0}
+.hero h1{font-size:clamp(26px,3.4vw,52px);max-width:55%}
+.split-button{display:flex;gap:2px;align-items:stretch}.split-button .chip{margin-left:10px}
+.pick{position:absolute;left:30px;top:calc(100% - 40px);z-index:12!important;display:grid;min-width:260px;max-height:280px;overflow:auto;background:#141035;border:1px solid var(--line);border-radius:12px;padding:6px}
+.pick button{text-align:left}
+.grid.row{grid-template-rows:auto auto;grid-auto-rows:0;row-gap:0;overflow:hidden}
+.grid.row article{margin-bottom:10px}

@@ -185,6 +185,15 @@ fn set_note(app: State<App>, id: i64, note: String) -> R<()> {
     exec(&app, "UPDATE games SET note=?2 WHERE id=?1", params![id, note]).map(|_| ())
 }
 
+// время по играм за последние 7 дней
+#[tauri::command]
+fn week(app: State<App>) -> R<Vec<(String, i64)>> {
+    let db = app.db.lock().map_err(err)?;
+    let mut q = db.prepare("SELECT g.name, SUM(p.seconds) s FROM plays p JOIN games g ON g.id=p.game WHERE p.at > unixepoch()-604800 GROUP BY g.id ORDER BY s DESC").map_err(err)?;
+    let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
+    rows.collect::<Result<_, _>>().map_err(err)
+}
+
 #[tauri::command]
 fn reports(app: State<App>) -> R<Vec<(String, String)>> {
     let db = app.db.lock().map_err(err)?;
@@ -279,6 +288,7 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
         let app = handle.state::<App>();
         if seen {
             let _ = exec(&app, "UPDATE games SET seconds=seconds+?2, last=unixepoch() WHERE id=?1", params![id, (last - start).as_secs() as i64]);
+            let _ = exec(&app, "INSERT INTO plays VALUES(?1,unixepoch(),?2)", params![id, (last - start).as_secs() as i64]);
             let mut report = format!("{} мин", (last - start).as_secs() / 60);
             for (i, (label, unit)) in [("GPU", "%"), ("CPU", "%"), ("FPS", "")].into_iter().enumerate() {
                 if count[i] > 0 { report += &format!(", {label} в среднем {}{unit}", sum[i] / count[i]); }
@@ -397,6 +407,7 @@ fn main() {
                 args TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '', fav INTEGER NOT NULL DEFAULT 0,
                 seconds INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, UNIQUE(kind,target))")?;
             db.execute_batch("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+                CREATE TABLE IF NOT EXISTS plays(game INTEGER, at INTEGER, seconds INTEGER);
                 CREATE TABLE IF NOT EXISTS sessions(game INTEGER, at INTEGER, avg INTEGER, low INTEGER)")?;
             db.execute_batch("CREATE TABLE IF NOT EXISTS ignored(kind TEXT, target TEXT, UNIQUE(kind,target))")?;
             for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''", "savedir TEXT NOT NULL DEFAULT ''"] {
@@ -426,7 +437,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![temps::peaks, temps::cpu_temp_install, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![week, temps::peaks, temps::cpu_temp_install, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }
