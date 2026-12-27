@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { GamePage } from "./GamePage";
 import { advise, Specs } from "./Optimize";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Plus, Search, FolderOpen, Play, Star, Settings2, CheckSquare, Gamepad2, Rocket, Wifi, MonitorCheck, CheckCircle2, Sparkles } from "lucide-react";
@@ -38,6 +39,8 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Все");
   const [sort, setSort] = useState("recent");
+  const [card, setCard] = useState<number | null>(null);
+  const [size, setSize] = useState(() => localStorage.getItem("cover") ?? "150");
   const [selected, setSelected] = useState<number | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [marked, setMarked] = useState<number[] | null>(null);
@@ -93,6 +96,9 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   if (home && !query) shown = shown.slice(0, 6);
   const openEdit = (g: Game) => setEdit({ id: g[0], name: g[1], args: g[2], fav: g[4], admin: g[8], cover: null });
 
+  const shownCard = games.find((g) => g[0] === card);
+  if (shownCard) return <GamePage key={shownCard[0]} game={shownCard} cover={<Cover id={shownCard[0]} name={shownCard[1]} version={version} />} back={() => setCard(null)} changed={() => { setVersion((v) => v + 1); load(); }} />;
+
   return (
     <>
       <input className="search" aria-label="Поиск игр" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -131,18 +137,19 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
         <div className="bar">
           {filters.map((f) => <button key={f} className="chip" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
           <select aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recent">Сначала недавние</option><option value="name">По названию</option><option value="time">По времени в игре</option></select>
+          <label className="size">Размер<input type="range" min={110} max={300} value={size} onChange={(e) => { setSize(e.target.value); localStorage.setItem("cover", e.target.value); }} /></label>
           <button className="chip" onClick={() => setMarked(marked ? null : [])}><CheckSquare size={16} /> {marked ? "Отмена" : "Выбрать"}</button>
           {marked && marked.length > 0 && <button className="primary" onClick={removeMarked}>Убрать выбранные ({marked.length})</button>}
         </div>
       )}
-      <div className={home || !current ? "" : "split"}>
+      <div style={{ "--cover": `${size}px` } as React.CSSProperties}>
         <section className="panel">
           <div className="bar head"><h2>{home ? "Моя библиотека" : "Игры"}</h2>{home && <button onClick={all}>Все игры ({games.length}) →</button>}</div>
           {games.length === 0 && <p>Добавьте игру или найдите установленные.</p>}
           <div className={home ? "grid row" : "grid"}>
             {shown.map((g) => (
               <article key={g[0]} className={marked?.includes(g[0]) || (!home && !marked && g[0] === current?.[0]) ? "on" : ""}>
-                <button className="tile" title={g[1]} onClick={() => (marked ? setMarked(marked.includes(g[0]) ? marked.filter((x) => x !== g[0]) : [...marked, g[0]]) : setSelected(g[0]))}>
+                <button className="tile" title={g[1]} onClick={() => (marked ? setMarked(marked.includes(g[0]) ? marked.filter((x) => x !== g[0]) : [...marked, g[0]]) : setCard(g[0]))}>
                   <Cover id={g[0]} name={g[1]} version={version} />
                 </button>
                 {home && <button className="fav" aria-label="Избранное" aria-pressed={g[4]} onClick={() => run("save", { id: g[0], name: g[1], args: g[2], fav: !g[4], admin: g[8], cover: null })}><Star size={14} fill={g[4] ? "currentColor" : "none"} /></button>}
@@ -152,18 +159,6 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
             ))}
           </div>
         </section>
-        {!home && current && (
-          <section className="panel detail">
-            <Cover id={current[0]} name={current[1]} version={version} />
-            <h2>{current[1]}</h2>
-            <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена" : "Играть"}</button>
-            <p>Источник: {source(current[3])}<br />Всего в игре: {time(current[5])}</p>
-            <div className="bar">
-              <button className="chip" aria-pressed={current[4]} onClick={() => run("save", { id: current[0], name: current[1], args: current[2], fav: !current[4], admin: current[8], cover: null })}><Star size={16} /> Избранное</button>
-              <button className="chip" onClick={() => openEdit(current)}><Settings2 size={16} /> Настроить</button>
-            </div>
-          </section>
-        )}
       </div>
       {home ? (
         <div className="bottom">

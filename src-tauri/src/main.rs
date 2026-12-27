@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod card;
 mod extra;
 mod fps;
 mod gpu;
@@ -26,7 +27,19 @@ fn list(app: State<App>) -> R<Vec<(i64, String, String, String, bool, i64, i64, 
         let id: i64 = r.get(0)?;
         Ok((id, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, running.contains(&id), r.get(7)?))
     }).map_err(err)?;
-    rows.collect::<Result<_, _>>().map_err(err)
+    let all: Vec<_> = rows.collect::<Result<Vec<(i64, String, String, String, bool, i64, i64, bool, bool)>, _>>().map_err(err)?;
+    drop(q);
+    let mut paths = db.prepare("SELECT target,dir FROM games WHERE id=?1").map_err(err)?;
+    let root = steam::root();
+    let filled = |p: &Path| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
+    Ok(all.into_iter().filter(|g| {
+        let Ok((target, dir)) = paths.query_row([g.0], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) else { return true };
+        match g.3.as_str() {
+            "steam" => root.as_deref().map_or(true, |r| steam::dir(r, &target).is_some_and(|d| filled(&d))),
+            "epic" | "ubisoft" => filled(Path::new(&dir)),
+            _ => Path::new(&target).is_file(),
+        }
+    }).collect())
 }
 
 fn exec(app: &App, sql: &str, p: impl rusqlite::Params) -> R<usize> {
@@ -332,11 +345,16 @@ fn play_from_args(app: &AppHandle, args: &[String]) {
 }
 
 // закрывает все процессы из папки игры
-fn stop_game(app: &App, id: i64) -> R<()> {
+fn game_dir(app: &App, id: i64) -> R<String> {
     let (kind, target): (String, String) = app.db.lock().map_err(err)?.query_row("SELECT kind,target FROM games WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
     let mut dir: String = app.db.lock().map_err(err)?.query_row("SELECT dir FROM games WHERE id=?1", [id], |r| r.get(0)).map_err(err)?;
     if kind == "steam" { dir = steam::root().and_then(|r| steam::dir(&r, &target)).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); }
     else if dir.is_empty() { dir = Path::new(&target).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(); }
+    Ok(dir)
+}
+
+fn stop_game(app: &App, id: i64) -> R<()> {
+    let dir = game_dir(app, id)?;
     if dir.len() < 4 { return Err("Не знаю, где эта игра".into()); }
     let dir = dir.replace('/', "\\").trim_end_matches('\\').to_lowercase() + "\\";
     let mut s = sysinfo::System::new();
@@ -379,7 +397,7 @@ fn main() {
             db.execute_batch("CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
                 CREATE TABLE IF NOT EXISTS sessions(game INTEGER, at INTEGER, avg INTEGER, low INTEGER)")?;
             db.execute_batch("CREATE TABLE IF NOT EXISTS ignored(kind TEXT, target TEXT, UNIQUE(kind,target))")?;
-            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''"] {
+            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''", "savedir TEXT NOT NULL DEFAULT ''"] {
                 let _ = db.execute(&format!("ALTER TABLE games ADD COLUMN {col}"), []);
             }
             a.manage(App { sys: Mutex::new(sysinfo::System::new()), db: Mutex::new(db), running: Mutex::default() });
@@ -405,7 +423,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

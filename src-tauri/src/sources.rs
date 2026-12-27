@@ -21,7 +21,7 @@ pub fn folder(root: &Path) -> Vec<Found> {
     fs::read_dir(root).into_iter().flatten().flatten().filter(|e| e.path().is_dir()).filter_map(|e| {
         let mut best = None;
         biggest_exe(&e.path(), 3, &mut best);
-        Some(Found { kind: "exe", target: best?.1.to_string_lossy().into(), name: e.file_name().to_string_lossy().into(), dir: e.path().to_string_lossy().into() })
+        Some(Found { kind: "exe", target: best?.1.to_string_lossy().into(), name: clean_name(&e.file_name().to_string_lossy()), dir: e.path().to_string_lossy().into() })
     }).collect()
 }
 
@@ -67,13 +67,27 @@ pub fn ubisoft() -> Vec<Found> {
     Vec::new()
 }
 
-// обложка из Steam, только при точном совпадении названия
-pub fn online_cover(name: &str) -> Option<Vec<u8>> {
+pub fn steam_id(name: &str) -> Option<u64> {
     let clean = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
     let text = ureq::get("https://store.steampowered.com/api/storesearch/").query("term", name).query("cc", "us").query("l", "english")
         .timeout(std::time::Duration::from_secs(8)).call().ok()?.into_string().ok()?;
     let j: serde_json::Value = serde_json::from_str(&text).ok()?;
-    let id = j["items"].as_array()?.iter().find(|i| clean(i["name"].as_str().unwrap_or("")) == clean(name))?["id"].as_u64()?;
+    j["items"].as_array()?.iter().find(|i| clean(i["name"].as_str().unwrap_or("")) == clean(name))?["id"].as_u64()
+}
+
+// убирает из имени папки версии и пометки сборки
+pub fn clean_name(raw: &str) -> String {
+    let words: Vec<&str> = raw.split([' ', '_']).filter(|w| {
+        let l = w.to_lowercase();
+        let version = l.strip_prefix('v').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
+        !(w.is_empty() || version || w.starts_with(['[', '(']) || matches!(l.as_str(), "repack" | "portable" | "x64" | "x86" | "win64"))
+    }).collect();
+    if words.is_empty() { raw.to_string() } else { words.join(" ") }
+}
+
+// обложка из Steam, только при точном совпадении названия
+pub fn online_cover(name: &str) -> Option<Vec<u8>> {
+    let id = steam_id(name)?;
     let mut out = Vec::new();
     let r = ureq::get(&format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg")).timeout(std::time::Duration::from_secs(8)).call().ok()?;
     std::io::Read::read_to_end(&mut r.into_reader(), &mut out).ok()?;

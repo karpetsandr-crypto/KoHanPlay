@@ -32,6 +32,7 @@ pub fn sizes(app: State<App>) -> R<Vec<(String, u64)>> {
         let dir = if kind == "steam" { steam::dir(root.as_deref()?, &target)? } else if dir.is_empty() { return None } else { dir.into() };
         Some((name, size(&dir)))
     }).collect();
+    out.retain(|g| g.1 > 0);
     out.sort_by(|a, b| b.1.cmp(&a.1));
     out.truncate(10);
     Ok(out)
