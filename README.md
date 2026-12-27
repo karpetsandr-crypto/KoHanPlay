@@ -16,7 +16,7 @@
 ## Возможности
 
 - **Библиотека:** Steam, Epic, GOG, Ubisoft Connect, EA app, Battle.net, игры из папок и отдельные `.exe`; обложки, избранное, игровое время.
-- **Мониторинг:** загрузка CPU, GPU, RAM, VRAM; температура видеокарты, для NVIDIA также мощность. Оверлей с FPS.
+- **Мониторинг:** загрузка CPU, GPU, RAM, VRAM; температуры процессора и видеокарты, для NVIDIA также мощность; быстрый просмотр у часов и по горячей клавише. Оверлей с FPS.
 - **Оптимизация:** ориентировочные настройки графики под ваш ПК, проверка системы, закрытие лишних программ на время игры.
 - **Телефон:** мониторинг, запуск и закрытие игр, сон и выключение ПК, несколько компьютеров.
 - **Локальная сеть:** игра с друзьями по названию сети и паролю, без аккаунтов (EasyTier).
@@ -57,6 +57,7 @@
 | [Sunshine](https://github.com/LizardByte/Sunshine) (скачивается отдельно) | GPL-3.0 |
 | [PresentMon](https://github.com/GameTechDev/PresentMon) (FPS) | MIT |
 | [EasyTier](https://github.com/EasyTier/EasyTier), Wintun, WinDivert (локальная сеть) | см. их репозитории |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) и PawnIO (датчики) | MPL-2.0; см. репозиторий PawnIO |
 | [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
 | [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) | Apache-2.0 |
 | [Tauri](https://tauri.app) | MIT / Apache-2.0 |

@@ -71,8 +71,12 @@ fn expand(path: PathBuf, parts: &[&str], out: &mut Vec<PathBuf>) {
 fn known(handle: &AppHandle, name: &str, appid: Option<&str>, game: &str) -> R<Vec<PathBuf>> {
     let file = handle.path().app_data_dir().map_err(err)?.join("saves-manifest.yaml");
     if !file.is_file() {
-        let text = get("https://raw.githubusercontent.com/mtkennerly/ludusavi-manifest/master/data/manifest.yaml").ok_or("Не удалось скачать базу сохранений")?;
-        fs::write(&file, text).map_err(err)?;
+        // база больше 10 МБ, поэтому пишем в файл потоком; недокачанная не остаётся
+        let reply = ureq::get("https://raw.githubusercontent.com/mtkennerly/ludusavi-manifest/master/data/manifest.yaml").call().map_err(|e| format!("Не удалось скачать базу сохранений: {e}"))?;
+        fs::create_dir_all(file.parent().ok_or("Нет папки данных")?).map_err(err)?;
+        let part = file.with_extension("part");
+        std::io::copy(&mut reply.into_reader(), &mut fs::File::create(&part).map_err(err)?).map_err(err)?;
+        fs::rename(part, &file).map_err(err)?;
     }
     let text = fs::read_to_string(file).map_err(err)?;
     let clean = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
@@ -105,12 +109,24 @@ fn known(handle: &AppHandle, name: &str, appid: Option<&str>, game: &str) -> R<V
             ("<winPublic>", "PUBLIC"), ("<winProgramData>", "PROGRAMDATA"), ("<home>", "USERPROFILE"), ("<base>", "GAME")] {
             if let Some(r) = root(key) { p = p.replace(tag, &r); }
         }
-        if let Some(r) = steam::root() { p = p.replace("<root>", &r.to_string_lossy()); }
-        if p.contains('<') { continue; }
-        let parts: Vec<&str> = p.split(['/', '\\']).filter(|x| !x.is_empty()).collect();
-        if parts.len() > 2 { expand(PathBuf::from(format!("{}\\", parts[0])), &parts[1..], &mut out); }
+        // <root> это папка лаунчера: Steam или Ubisoft Connect
+        let launchers: Vec<PathBuf> = [steam::root(), ubisoft_root()].into_iter().flatten().collect();
+        let variants = if p.contains("<root>") { launchers.iter().map(|r| p.replace("<root>", &r.to_string_lossy())).collect() } else { vec![p] };
+        for p in variants {
+            if p.contains('<') { continue; }
+            let parts: Vec<&str> = p.split(['/', '\\']).filter(|x| !x.is_empty()).collect();
+            if parts.len() > 2 { expand(PathBuf::from(format!("{}\\", parts[0])), &parts[1..], &mut out); }
+        }
     }
     Ok(out)
+}
+
+fn ubisoft_root() -> Option<PathBuf> {
+    #[cfg(windows)]
+    return winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE).open_subkey(r"SOFTWARE\WOW6432Node\Ubisoft\Launcher").ok()?
+        .get_value::<String, _>("InstallDir").ok().map(PathBuf::from);
+    #[cfg(not(windows))]
+    None
 }
 
 fn walk(path: &Path, out: &mut Vec<PathBuf>) {

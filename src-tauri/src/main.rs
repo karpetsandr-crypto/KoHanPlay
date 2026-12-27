@@ -8,6 +8,7 @@ mod pc;
 mod remote;
 mod sources;
 mod steam;
+mod temps;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use rusqlite::{params, Connection};
@@ -306,7 +307,7 @@ fn gpu_name() -> Option<String> {
 }
 
 #[tauri::command(async)]
-fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 7]> {
+fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 8]> {
     let visible = handle.get_webview_window("overlay").is_some_and(|w| w.is_visible().unwrap_or(false));
     if visible || !app.running.lock().map_err(err)?.is_empty() {
         if let Ok(r) = handle.path().resource_dir() { fps::start(r.join("bin/PresentMon.exe")); }
@@ -316,15 +317,15 @@ fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 7]> {
     sample(&app)
 }
 
-fn sample(app: &App) -> R<[Option<u32>; 7]> {
+fn sample(app: &App) -> R<[Option<u32>; 8]> {
     // общий кэш: окно и оверлей не должны опрашивать датчики слишком часто
-    static LAST: Mutex<Option<(Instant, [Option<u32>; 7])>> = Mutex::new(None);
+    static LAST: Mutex<Option<(Instant, [Option<u32>; 8])>> = Mutex::new(None);
     let mut last = LAST.lock().map_err(err)?;
     if let Some((t, v)) = *last { if t.elapsed() < Duration::from_millis(900) { return Ok(v); } }
     let mut s = app.sys.lock().map_err(err)?;
     s.refresh_cpu_usage();
     s.refresh_memory();
-    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None, None];
+    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None, None, None];
     if let Some(d) = nvml().and_then(|n| n.device_by_index(0).ok()) {
         out[2] = d.utilization_rates().ok().map(|u| u.gpu);
         out[3] = d.memory_info().ok().map(|m| (m.used * 100 / m.total.max(1)) as u32);
@@ -335,6 +336,7 @@ fn sample(app: &App) -> R<[Option<u32>; 7]> {
         out[4] = gpu::temperature();
     }
     out[6] = fps::current();
+    out[7] = temps::cpu();
     *last = Some((Instant::now(), out));
     Ok(out)
 }
@@ -411,7 +413,7 @@ fn main() {
             let show = MenuItem::with_id(a, "show", "Открыть KoHanPlay", true, None::<&str>)?;
             let quit = MenuItem::with_id(a, "quit", "Выход", true, None::<&str>)?;
             let open = |app: &AppHandle| if let Some(w) = app.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); };
-            let mut tray = TrayIconBuilder::new().menu(&Menu::with_items(a, &[&show, &quit])?).tooltip("KoHanPlay")
+            let mut tray = TrayIconBuilder::with_id("main").menu(&Menu::with_items(a, &[&show, &quit])?).tooltip("KoHanPlay")
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, e| if e.id.as_ref() == "quit" { fps::stop(); remote::tunnel_stop(); app.exit(0) } else { open(app) })
                 .on_tray_icon_event(move |t, e| if matches!(e, TrayIconEvent::DoubleClick { .. }) { open(t.app_handle()) });
@@ -419,11 +421,12 @@ fn main() {
             tray.build(a)?;
             // если клавиша занята другой программой, лаунчер всё равно запустится
             let _ = tauri_plugin_global_shortcut::GlobalShortcutExt::global_shortcut(a).register("Ctrl+Shift+O");
+            temps::start(a.handle().clone());
             remote::serve(a.handle().clone());
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![temps::peaks, temps::cpu_temp_install, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

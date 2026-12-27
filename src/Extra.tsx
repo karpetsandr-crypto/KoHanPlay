@@ -18,12 +18,17 @@ export function Extra({ tab }: { tab: string }) {
   };
   const report = () => act(async () => {
     const gpu = await invoke("gpu_name");
-    await navigator.clipboard.writeText(`KoHanPlay 0.13.0\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
+    await navigator.clipboard.writeText(`KoHanPlay 0.14.2\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
   }, "Скопировано. Вставьте в сообщение и допишите, что случилось.");
   return (
     <>
       {msg && <p role="status">{msg}</p>}
       {tab === "overlay" && <>
+      <div className="bar">
+        <button className="act" onClick={() => set({ temps: true, key: "F9", corner: 2 })}>Только температуры по F9 внизу</button>
+        <button className="act" onClick={() => act(() => invoke("cpu_temp_install"), "Согласитесь на установку. Температура процессора появится через несколько секунд")}>Включить температуру процессора</button>
+      </div>
+      <label className="check"><input type="checkbox" checked={cfg.temps} onChange={(e) => set({ temps: e.target.checked })} />В оверлее только температуры</label>
       <label className="check"><input type="checkbox" checked={cfg.row} onChange={(e) => set({ row: e.target.checked })} />Горизонтальная полоска</label>
       <label>Клавиша оверлея<select value={cfg.key} onChange={(e) => set({ key: e.target.value })}>{["Ctrl+Shift+O", "F8", "F9", "F10", "Alt+Z"].map((k) => <option key={k}>{k}</option>)}</select></label>
       <label>Угол экрана<select value={cfg.corner} onChange={(e) => set({ corner: +e.target.value })}>{["Слева сверху", "Справа сверху", "Слева снизу", "Справа снизу"].map((n, i) => <option key={n} value={i}>{n}</option>)}</select></label>

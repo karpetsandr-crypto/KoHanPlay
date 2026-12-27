@@ -39,7 +39,7 @@ function Pc() {
       ))}</div>
       <svg className="spark" viewBox="0 0 39 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={load.map((y, x) => `${x},${100 - y}`).join(" ")} /></svg>
       {gpu && <p>{gpu}</p>}
-      <div className="facts">{v[4] != null && <p>Температура GPU<strong>{v[4]} °C</strong></p>}{v[5] != null && <p>Энергопотребление<strong>{v[5]} Вт</strong></p>}</div>
+      <div className="facts">{v[7] != null && <p>Процессор<strong>{v[7]} °C</strong></p>}{v[4] != null && <p>Температура GPU<strong>{v[4]} °C</strong></p>}{v[5] != null && <p>Энергопотребление<strong>{v[5]} Вт</strong></p>}</div>
     </section>
   );
 }
@@ -105,7 +105,7 @@ function App() {
     try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* настройка действует до перезапуска */ }
   };
   return (
-    <div className={`app${calm ? " calm" : ""}${compact ? " compact" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
+    <div data-page={page} className={`app${calm ? " calm" : ""}${compact ? " compact" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
@@ -131,7 +131,7 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.13.0</p>
+            <p>Версия 0.14.2</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -145,13 +145,13 @@ function App() {
           <Library key={page} home={page === "home"} all={() => setPage("library")} go={setPage} />
         )}
       </main>
-      <aside>
+      <aside hidden={page === "monitor"}>
         <Pc />
         <LastSession />
         <News />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.13.0</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.14.2</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

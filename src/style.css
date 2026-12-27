@@ -175,3 +175,16 @@ article .go{bottom:52px}
 .gamehead .cover{width:170px}.gamehead>div{display:grid;gap:8px;align-content:center;flex:1;min-width:240px}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}.shots button{padding:0}.shots img{width:100%;display:block;border-radius:10px}
 button.viewer{position:fixed;inset:0;z-index:20;background:#000d;display:grid;place-items:center}.viewer img{max-width:92%;max-height:92%}
+.hud .big{display:flex;gap:18px;justify-content:center;font-size:18px}.hud .big b{font-size:28px}
+
+/* мониторинг: вся ширина, ровные ряды, графики заполняют карточку */
+aside[hidden]{display:none}
+.app[data-page=monitor] main{grid-column:2/4}
+.charts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.charts.n4,.charts.n7,.charts.n8{grid-template-columns:repeat(4,minmax(0,1fr))}
+.charts.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.charts .panel{gap:8px;padding:14px;min-width:0}
+.charts h2{font-size:16px}.charts strong{font-size:22px;color:var(--cyan)}
+.charts svg{height:clamp(70px,13vh,160px);border-bottom:1px solid var(--line);background:linear-gradient(transparent 49%,#ffffff0d 50%,transparent 51%)}
+@media(max-width:860px){.app[data-page=monitor] main{grid-column:2}.charts.charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+main>[role=status]{position:sticky;top:0;z-index:15;background:#1b1245;border:1px solid var(--warn);border-radius:10px;padding:10px 14px}

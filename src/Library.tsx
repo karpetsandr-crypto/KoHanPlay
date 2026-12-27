@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { GamePage } from "./GamePage";
 import { advise, Specs } from "./Optimize";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -49,7 +50,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   const [message, setMessage] = useState("");
   const [version, setVersion] = useState(0);
 
-  const load = () => invoke<Game[]>("list").then(setGames).catch((e) => setMessage(String(e)));
+  const load = async () => (await getCurrentWindow().isVisible()) && invoke<Game[]>("list").then(setGames).catch((e) => setMessage(String(e)));
   useEffect(() => { load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, []);
   const run = async (cmd: string, args?: Record<string, unknown>) => {
     try { setMessage(""); const r = await invoke(cmd, args); await load(); return r; }

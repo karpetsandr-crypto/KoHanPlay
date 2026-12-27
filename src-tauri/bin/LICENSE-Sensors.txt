@@ -1,0 +1,2 @@
+LibreHardwareMonitorLib (MPL-2.0) https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+PawnIO https://github.com/namazso/PawnIO.Setup (downloaded separately)

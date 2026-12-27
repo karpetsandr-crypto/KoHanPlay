@@ -9,9 +9,9 @@ const rows = names.map((n, i) => [n, units[i]]);
 function useHistory() {
   const [history, setHistory] = useState<Stats[]>([]);
   useEffect(() => {
-    const load = () => invoke<Stats>("stats").then((v) => setHistory((h) => [...h.slice(-59), v])).catch(() => {});
+    const load = () => invoke<Stats>("stats").then((v) => setHistory((h) => [...h.slice(-119), v])).catch(() => {});
     load();
-    const i = setInterval(load, 2000);
+    const i = setInterval(load, 1000);
     return () => clearInterval(i);
   }, []);
   return history;
@@ -26,7 +26,7 @@ export function useGpu() {
 export function Overlay() {
   useEffect(() => {
     const w = getCurrentWindow();
-    const fit = () => w.setSize(config().row ? new LogicalSize(820, 90) : new LogicalSize(230, 250)).catch(() => {});
+    const fit = () => w.setSize(config().temps ? new LogicalSize(260, 80) : config().row ? new LogicalSize(900, 90) : new LogicalSize(230, 280)).catch(() => {});
     fit();
     const i = setInterval(fit, 3000);
     return () => clearInterval(i);
@@ -35,7 +35,8 @@ export function Overlay() {
   const cfg = config();
   return (
     <div className={cfg.row ? "hud row" : "hud"} style={{ opacity: cfg.opacity / 100 }}>
-      {rows.map(([n, u], i) => cfg.show.includes(i) && now[i] != null && <div key={n}><span>{n}</span><b>{now[i]}{u}</b></div>)}
+      {cfg.temps && <div className="big"><span>CPU <b>{now[7] ?? "—"}°</b></span><span>GPU <b>{now[4] ?? "—"}°</b></span></div>}
+      {!cfg.temps && rows.map(([n, u], i) => cfg.show.includes(i) && now[i] != null && <div key={n}><span>{n}</span><b>{now[i]}{u}</b></div>)}
       {warnings(now, cfg).map((w) => <p key={w}>{w}</p>)}
     </div>
   );
@@ -65,22 +66,25 @@ function Storage() {
 export function Monitor() {
   const history = useHistory();
   const gpu = useGpu();
+  const [peak, setPeak] = useState([0, 0]);
+  useEffect(() => { invoke<number[]>("peaks").then(setPeak).catch(() => {}); }, [history]);
   const [games, setGames] = useState<[number, string, string, string, boolean, number][]>([]);
   useEffect(() => { invoke<typeof games>("list").then(setGames).catch(() => {}); }, []);
   const top = games.filter((g) => g[5] >= 60).sort((a, b) => b[5] - a[5]).slice(0, 5);
   return (
     <>
       {gpu && <h2>{gpu}</h2>}
-      <div className="charts">
+      <p>Максимум с запуска: процессор {peak[0] || "—"} °C, видеокарта {peak[1] || "—"} °C</p>
+      <div className={`charts n${rows.filter((_, i) => history.at(-1)?.[i] != null).length}`}>
         {rows.map(([n, u], i) => {
           if (history.at(-1)?.[i] == null) return null;
-          const max = i >= 5 ? Math.max(100, ...history.map((h) => h[i] ?? 0)) : 100;
+          const max = i === 5 || i === 6 ? Math.max(100, ...history.map((h) => h[i] ?? 0)) : 100;
           const now = history.at(-1)?.[i];
           return (
             <section className="panel" key={n}>
               <div className="bar head"><h2>{n}</h2><strong>{now != null ? `${now}${u}` : "нет данных"}</strong></div>
-              <svg viewBox="0 0 59 30" preserveAspectRatio="none">
-                <polyline points={history.flatMap((h, x) => (h[i] == null ? [] : [`${x + 60 - history.length},${30 - (h[i]! / max) * 29}`])).join(" ")} />
+              <svg viewBox={`0 0 ${Math.max(history.length - 1, 1)} 30`} preserveAspectRatio="none">
+                <polyline points={history.flatMap((h, x) => (h[i] == null ? [] : [`${x},${30 - (h[i]! / max) * 29}`])).join(" ")} />
               </svg>
             </section>
           );
