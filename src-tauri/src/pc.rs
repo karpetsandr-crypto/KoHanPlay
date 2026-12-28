@@ -76,18 +76,15 @@ pub fn pc_check() -> Vec<Check> {
     if let Some((_, _, hz, max)) = display() {
         out.push(Check { id: "hz", title: "Частота монитора", current: format!("{hz} Гц"), value: hz.to_string(), target: max.to_string(), ok: hz + 1 >= max, button: "Исправить" });
     }
-    if let Some(plan) = power_plan() {
-        let ok = plan == FAST || plan == ULTIMATE;
-        out.push(Check { id: "power", title: "Электропитание", current: if ok { "Высокая производительность".into() } else { "Обычный режим. На ноутбуке высокая производительность быстрее сажает батарею".into() }, value: plan, target: FAST.into(), ok, button: "Исправить" });
-    }
     #[cfg(windows)]
     {
         let on = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\GameBar")
             .and_then(|k| k.get_value::<u32, _>("AutoGameModeEnabled")).unwrap_or(1);
         out.push(Check { id: "gamemode", title: "Игровой режим Windows", current: if on == 1 { "Включён".into() } else { "Выключен".into() }, value: on.to_string(), target: "1".into(), ok: on == 1, button: "Исправить" });
     }
-    if let Some((name, _)) = crate::gpu::adapter() {
-        out.push(Check { id: "driver", title: "Драйвер видеокарты", current: name.clone(), value: String::new(), target: name, ok: false, button: "Проверить обновления" });
+    // для NVIDIA версия проверяется отдельно
+    if let Some((name, _)) = crate::gpu::adapter().filter(|g| !g.0.contains("NVIDIA")) {
+        out.push(Check { id: "driver", title: "Драйвер видеокарты", current: name.clone(), value: String::new(), target: name, ok: false, button: "Открыть сайт производителя" });
     }
     out
 }

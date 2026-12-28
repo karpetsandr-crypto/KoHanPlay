@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { score } from "./gpu";
+import { AiMode } from "./Ai";
+import { Requirements } from "./Requirements";
 
 export type Specs = { vram: number; ram: number; width: number; height: number; hz: number };
 type Check = { id: string; title: string; current: string; value: string; target: string; ok: boolean; button: string };
@@ -20,8 +23,10 @@ function tier(name: string, vram: number) {
   return vram >= 12 ? 2 : vram >= 6 ? 1 : 0;
 }
 
-export function advise(game: string, gpu: string, s: Specs, goal: string) {
-  let level = tier(gpu, s.vram);
+export function advise(game: string, gpu: string, s: Specs, goal: string, offset = 0) {
+  const power = score(gpu);
+  let level = power === undefined ? tier(gpu, s.vram) : power >= 200 ? 3 : power >= 125 ? 2 : power >= 80 ? 1 : 0;
+  level += offset;
   if (s.height > 1100) level--;
   if (s.height > 1600) level--;
   if (goal === "144") level--;
@@ -38,7 +43,12 @@ export function advise(game: string, gpu: string, s: Specs, goal: string) {
   else if (g.includes("dying light 2")) list = [`Общее качество: ${q}`, `Трассировка лучей: ${rt}`, scale, `Тени: ${presets[Math.max(0, level - 1)]}`, `Качество текстур: ${textures}`, "Размытие в движении: по вкусу"];
   else if (g.includes("far cry 6")) list = [`Общий пресет: ${q}`, `HD-пакет текстур: ${s.vram >= 12 ? "можно" : "не ставить, нужно много видеопамяти"}`, `DXR Reflections и Shadows: ${rt}`, `FidelityFX Super Resolution: ${up}`, `Volumetric Fog и Shadows: ${presets[Math.max(0, level - 1)]}`];
   else list = [`Общий пресет: ${q}`, `Текстуры: ${textures}`, `Тени: ${presets[Math.max(0, level - 1)]} (сильнее всего влияют на FPS)`, `Трассировка лучей: ${rt}`, scale];
-  return [...list, `Ограничение FPS: ${goal === "144" ? Math.min(s.hz, 144) : Math.min(s.hz, 60)} или вертикальная синхронизация`];
+  const low = presets[Math.max(0, level - 1)];
+  const more = g.includes("counter-strike") ? ["Режим экрана: полноэкранный", "Разрешение: родное для монитора", "Boost Player Contrast: включить", "Wait for Vertical Sync: выключить", "Размытие и лишние эффекты: выключить"] : [
+    "— Изображение —", "Режим экрана: полноэкранный или «без рамки» для оверлея", `Разрешение: ${s.width}×${s.height}`, "Размытие в движении: выключить", "Глубина резкости и хроматическая аберрация: по вкусу, обычно выключить",
+    "— Качество —", `Дальность прорисовки: ${q}`, `Растительность и толпа: ${low}`, `Эффекты и частицы: ${q}`, `Отражения: ${low}`, `Объёмный туман и облака: ${low}`, `Фоновое затенение (AO): ${level >= 2 ? "HBAO+ или выше" : "SSAO"}`, `Анизотропная фильтрация: ${level ? "16x" : "8x"}`, `Сглаживание: ${/RTX/i.test(gpu) ? "DLAA или TAA" : "TAA"}`,
+    "— Плавность —", /RTX [45]/i.test(gpu) ? "Генерация кадров: включать в одиночных играх при базе от 60 FPS" : "Генерация кадров: по возможности не включать", "NVIDIA Reflex или Anti-Lag: включить", "Вертикальная синхронизация: выключить при G-Sync/FreeSync с ограничением FPS"];
+  return [...list, ...more, `Ограничение FPS: ${goal === "144" ? Math.min(s.hz, 144) : Math.min(s.hz, 60)} или вертикальная синхронизация`];
 }
 
 function Advisor() {
@@ -56,6 +66,10 @@ function Advisor() {
   }, []);
   useEffect(() => { if (id) invoke<[string, [number, number, number][]]>("sessions", { id }).then(([n, h]) => { setNote(n); setHistory(h); }); }, [id]);
   const game = games.find((g) => g[0] === id);
+  const fps = history[0]?.[1], aim = goal === "144" ? 144 : 60;
+  const offset = !fps ? 0 : fps < aim * 0.9 ? -1 : fps > aim * 1.6 ? 1 : 0;
+  const [msg, setMsg] = useState("");
+  const apply = async (cmd: string, args: Record<string, unknown>, ok: string) => { try { await invoke(cmd, args); setMsg(ok); } catch (e) { setMsg(String(e)); } };
   if (!specs) return <p>Определяю ваш ПК…</p>;
   const target = goal === "144" ? 144 : 60;
   return (
@@ -66,20 +80,41 @@ function Advisor() {
         {[["60", "60 FPS"], ["144", "144 FPS"], ["beauty", "Красивая картинка"]].map(([k, n]) => <button key={k} className="chip" aria-pressed={goal === k} onClick={() => setGoal(k)}>{n}</button>)}
       </div>
       {game ? <>
-        <ul>{advise(game[1], gpu, specs, goal).map((t) => <li key={t}>{t}</li>)}</ul>
+        <AiMode game={game[1]} specs={specs} gpu={gpu} fps={fps} />
+        <Requirements id={id} specs={specs} gpu={gpu} />
+        <h2>Наши советы</h2>
+        {offset !== 0 && <p>Уровень {offset < 0 ? "понижен" : "повышен"}: в последнем сеансе было {fps} FPS.</p>}
+        <ul className="tips">{advise(game[1], gpu, specs, goal, offset).map((t) => t.startsWith("—") ? <h2 key={t}>{t.replace(/—/g, "").trim()}</h2> : <li key={t}>{t}</li>)}</ul>
         <p>Это расчётная прикидка. Выставьте в игре и проверьте FPS.</p>
         {history.length > 0 && <>
           <h2>Ваш реальный FPS</h2>
           {history.map(([at, avg, low]) => <p key={at}>{new Date(at * 1000).toLocaleString()}: средний {avg}, минимум {low}</p>)}
           {history[0][1] < target * 0.9 && <p role="status">До цели не хватает. Снизьте тени, затем включите или усильте DLSS / FSR.</p>}
         </>}
-        <label>Мои настройки<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => invoke("set_note", { id, note })} /></label>
+        {game[1].toLowerCase().includes("counter-strike") && <div className="bar">
+          <button className="primary" onClick={() => { const list = advise(game[1], gpu, specs, goal, offset); const level = list[0].includes("High") ? (goal === "beauty" ? 3 : 2) : 0; apply("cs2_apply", { level, vram: specs.vram }, "Настройки CS2 применены. Прежние сохранены"); }}>Применить в CS2</button>
+          <button className="chip" onClick={() => apply("cs2_restore", {}, "Прежние настройки возвращены")}>Вернуть мои</button>
+        </div>}
+        {msg && <p role="status">{msg}</p>}
       </> : <p>Сначала добавьте игру в библиотеку.</p>}
     </section>
   );
 }
 
 const stored = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem("before") ?? "{}"); } catch { return {}; } };
+
+function Driver() {
+  const [v, setV] = useState<[string, string] | null>(null);
+  useEffect(() => { invoke<[string, string] | null>("driver").then(setV).catch(() => {}); }, []);
+  if (!v) return null;
+  const newer = v[1] !== "" && parseFloat(v[1]) > parseFloat(v[0]);
+  return (
+    <div className="bar head">
+      <span><strong>{v[1] && !newer ? "✓ " : ""}Драйвер NVIDIA</strong><br />Ваш: {v[0]} · {v[1] ? `актуальный: ${v[1]}` : "актуальную версию узнать не удалось"}</span>
+      {(newer || !v[1]) && <button className="act" onClick={() => invoke("pc_fix", { id: "driver", value: "nvidia" })}>{newer ? "Скачать новый" : "Открыть сайт NVIDIA"}</button>}
+    </div>
+  );
+}
 
 function PcCheck() {
   const [list, setList] = useState<Check[]>([]);
@@ -103,6 +138,7 @@ function PcCheck() {
     <section className="panel">
       {message && <p role="status">{message}</p>}
       {confirm && <div className="bar"><strong>Картинка в порядке? Через 15 секунд верну как было.</strong><button className="primary" onClick={() => setConfirm(null)}>Оставить</button></div>}
+      <Driver />
       {list.map((c) => (
         <div key={c.id} className="bar head">
           <span><strong>{c.ok ? "✓ " : ""}{c.title}</strong><br />{c.current}{c.id === "hz" && !c.ok && `, можно ${c.target} Гц`}</span>

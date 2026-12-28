@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { advise, Specs } from "./Optimize";
+import { AiMode } from "./Ai";
+import { Requirements } from "./Requirements";
 
 export type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Info = { text: string; genres: string[]; date: string; shots: string[]; back: string };
@@ -12,6 +14,7 @@ export function GamePage({ game, cover, back, changed }: { game: Game; cover: Re
   const [title, setTitle] = useState(name);
   const [params, setParams] = useState(args);
   const [tips, setTips] = useState<string[]>([]);
+  const [pc, setPc] = useState<[Specs, string] | null>(null);
   const [note, setNote] = useState("");
   const [places, setPlaces] = useState<string[] | null>(null);
   const [big, setBig] = useState<string | null>(null);
@@ -20,7 +23,7 @@ export function GamePage({ game, cover, back, changed }: { game: Game; cover: Re
     setInfo(null);
     invoke<Info | null>("details", { id }).then(setInfo).catch((e) => setMsg(String(e)));
     invoke<[string]>("sessions", { id }).then((r) => setNote(r[0]));
-    Promise.all([invoke<Specs>("specs"), invoke<string | null>("gpu_name")]).then(([s, g]) => setTips(advise(name, g ?? "", s, "60"))).catch(() => {});
+    Promise.all([invoke<Specs>("specs"), invoke<string | null>("gpu_name")]).then(([s, g]) => { setPc([s, g ?? ""]); setTips(advise(name, g ?? "", s, "60")); }).catch(() => {});
   }, [id, name]);
   const act = async (cmd: string, a: Record<string, unknown>, ok: (r: unknown) => string) => {
     try { setMsg("Выполняю…"); const r = await invoke(cmd, a); setMsg(ok(r)); changed(); } catch (e) { setMsg(String(e)); }
@@ -82,6 +85,8 @@ export function GamePage({ game, cover, back, changed }: { game: Game; cover: Re
         </div>
       </section>
       <section className="panel">
+        {pc && <AiMode game={name} specs={pc[0]} gpu={pc[1]} />}
+        {pc && <Requirements id={id} specs={pc[0]} gpu={pc[1]} />}
         <h2>Графика под ваш ПК</h2>
         <ul>{tips.map((t) => <li key={t}>{t}</li>)}</ul>
         <label>Мои настройки<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => invoke("set_note", { id, note })} /></label>
