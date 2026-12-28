@@ -51,7 +51,7 @@ fn roots(game: &str) -> Vec<(&'static str, PathBuf)> {
     if let Ok(k) = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders") {
         if let Ok(v) = k.get_value::<String, _>("Personal") { documents = v.into(); }
     }
-    let mut out = vec![("GAME", PathBuf::from(game)), ("DOCUMENTS", documents), ("LOCALLOW", home.join("AppData").join("LocalLow")),
+    let mut out = vec![("GAME", PathBuf::from(game)), ("STEAM", steam::root().unwrap_or_default()), ("UBISOFT", ubisoft_root().unwrap_or_default()), ("DOCUMENTS", documents), ("LOCALLOW", home.join("AppData").join("LocalLow")),
         ("LOCALAPPDATA", env("LOCALAPPDATA").into()), ("APPDATA", env("APPDATA").into()), ("PROGRAMDATA", env("PROGRAMDATA").into()),
         ("PUBLIC", env("PUBLIC").into()), ("USERPROFILE", home)];
     out.retain(|r| !r.1.as_os_str().is_empty());
@@ -160,15 +160,20 @@ fn pack(game: &str, manual: &str, places: &[PathBuf], to: &Path) -> R<usize> {
     for p in places { walk(p, &mut files); }
     if files.is_empty() { return Err("Сохранения не найдены. Укажите папку вручную".into()); }
     let roots = roots(game);
-    let mut zip = zip::ZipWriter::new(fs::File::create(to).map_err(err)?);
-    let mut count = 0;
-    for f in files {
+    // сначала проверяем все пути, чтобы не получить неполный архив
+    let mut entries = Vec::new();
+    for f in &files {
         let entry = if !manual.is_empty() { f.strip_prefix(manual).ok().map(|r| ("SAVE", r)) }
             else { roots.iter().find_map(|(k, root)| f.strip_prefix(root).ok().map(|r| (*k, r))) };
-        let Some((key, rest)) = entry else { continue };
+        let Some((key, rest)) = entry else { return Err(format!("Не могу добавить в архив: {}. Укажите папку сохранений вручную", f.display())) };
+        entries.push((f, key, rest));
+    }
+    let mut zip = zip::ZipWriter::new(fs::File::create(to).map_err(err)?);
+    let mut count = 0;
+    for (f, key, rest) in entries {
         zip.start_file(format!("{key}/{}", rest.to_string_lossy().replace('\\', "/")), zip::write::SimpleFileOptions::default()).map_err(err)?;
         let mut data = Vec::new();
-        fs::File::open(&f).map_err(err)?.read_to_end(&mut data).map_err(err)?;
+        fs::File::open(f).map_err(err)?.read_to_end(&mut data).map_err(err)?;
         zip.write_all(&data).map_err(err)?;
         count += 1;
     }
@@ -186,11 +191,13 @@ pub fn saves_export(handle: AppHandle, app: State<App>, id: i64, path: String) -
 pub fn saves_import(handle: AppHandle, app: State<App>, id: i64, path: String) -> R<usize> {
     let (game, manual, places) = locate(&handle, &app, id)?;
     // копия текущих сохранений перед заменой
-    if !places.is_empty() {
+    let mut current = Vec::new();
+    for p in &places { walk(p, &mut current); }
+    if !current.is_empty() {
         let dir = handle.path().app_data_dir().map_err(err)?.join("save-backups");
         fs::create_dir_all(&dir).map_err(err)?;
         let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_secs();
-        let _ = pack(&game, &manual, &places, &dir.join(format!("{id}-{time}.zip")));
+        pack(&game, &manual, &places, &dir.join(format!("{id}-{time}.zip"))).map_err(|e| format!("Импорт отменён, не удалось сделать копию: {e}"))?;
     }
     let roots = roots(&game);
     let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(err)?).map_err(err)?;

@@ -54,7 +54,10 @@ export function AiMode({ game, specs, gpu, fps }: { game: string; specs: Specs; 
             <div className="bar">
               <button className="chip" onClick={() => invoke("pc_fix", { id: "open", value: "https://aistudio.google.com/app/apikey" })}>Получить ключ</button>
               <input aria-label="Ключ" type="password" placeholder="Вставьте ключ" value={key} onChange={(e) => setKey(e.target.value)} />
-              <button className="act" onClick={async () => { await invoke("ai_set_key", { value: key }); setHasKey(!!key.trim()); setKey(""); setMsg("Сохранено"); }}>{key ? "Сохранить" : "Удалить ключ"}</button>
+              <button className="act" onClick={async () => { await invoke("ai_set_key", { value: key }); const added = !!key.trim(); setHasKey(added); setKey("");
+                if (!added) return setMsg("Ключ удалён");
+                setMsg("Проверяю ключ…");
+                try { await invoke("ai_ask", { chat: [[false, "Ответь одним словом: да"]] }); setMsg("Ключ работает"); } catch (e) { setMsg(String(e)); } }}>{key ? "Сохранить" : "Удалить ключ"}</button>
             </div>
           </details>
         </section>

@@ -68,6 +68,11 @@ pub fn overlay_config(handle: AppHandle, key: String, corner: u8) -> R<()> {
     let keys = handle.global_shortcut();
     keys.unregister_all().map_err(err)?;
     keys.register(key.as_str()).map_err(|_| "Эта клавиша занята другой программой".to_string())?;
+    overlay_place(handle, corner)
+}
+
+#[tauri::command]
+pub fn overlay_place(handle: AppHandle, corner: u8) -> R<()> {
     if let Some(w) = handle.get_webview_window("overlay") {
         if let Ok(Some(m)) = w.primary_monitor() {
             let (s, o) = (m.size(), w.outer_size().map_err(err)?);

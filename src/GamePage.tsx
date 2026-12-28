@@ -36,7 +36,7 @@ export function GamePage({ game, cover, back, changed }: { game: Game; cover: Re
   };
   const importSaves = async () => {
     const path = await open({ filters });
-    if (path) act("saves_import", { id, path }, (n) => `Восстановлено файлов: ${n}. Прежние сохранены в копии`);
+    if (path) act("saves_import", { id, path }, (n) => `Восстановлено файлов: ${n}. Копия прежних (если они были) лежит в папке данных`);
   };
   const pickDir = async () => {
     const path = await open({ directory: true });

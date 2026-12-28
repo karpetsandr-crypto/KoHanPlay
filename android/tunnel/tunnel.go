@@ -58,6 +58,11 @@ func interfaces(text string) []netmon.Interface {
 func Start(dir, network, pc string) {
 	mu.Lock()
 	host = pc
+	// после ошибки сервер закрываем и пробуем заново
+	if server != nil && strings.HasPrefix(status, "error") {
+		server.Close()
+		server, status = nil, ""
+	}
 	started := server != nil
 	mu.Unlock()
 	if started {

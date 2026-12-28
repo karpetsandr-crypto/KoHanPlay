@@ -48,7 +48,7 @@ pub fn remote_pair_away() -> R<()> {
     Ok(())
 }
 
-static PAIR: Mutex<(u32, u8)> = Mutex::new((0, 0)); // код и число ошибок
+static PAIR: Mutex<(u32, u8, Option<std::time::Instant>)> = Mutex::new((0, 0, None)); // код, число ошибок, пауза
 
 fn random() -> u64 { let mut b = [0u8; 8]; let _ = getrandom::getrandom(&mut b); u64::from_le_bytes(b) }
 fn new_code() -> u32 { 100_000 + (random() % 900_000) as u32 }
@@ -127,15 +127,17 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
             }
         }
         let mut p = PAIR.lock().map_err(err)?;
+        // после 5 ошибок минута паузы: код нельзя подобрать перебором
+        if p.2.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) { return Err("Слишком много попыток, подождите минуту".into()); }
         if p.0 != 0 && q["code"].as_str() == Some(p.0.to_string().as_str()) {
             let mut token = get(&app, "token");
             if token.is_empty() { token = format!("{:016x}{:016x}", random(), random()); set(&app, "token", &token)?; }
-            *p = (new_code(), 0);
+            *p = (new_code(), 0, None);
             *window = None;
             return Ok(json!({ "token": token }));
         }
         p.1 += 1;
-        if p.1 >= 5 { *p = (new_code(), 0); }
+        if p.1 >= 5 { *p = (new_code(), 0, Some(std::time::Instant::now())); }
         return Err("Неверный код".into());
     }
     let token = get(&app, "token");

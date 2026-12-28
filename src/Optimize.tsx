@@ -23,7 +23,7 @@ function tier(name: string, vram: number) {
   return vram >= 12 ? 2 : vram >= 6 ? 1 : 0;
 }
 
-export function advise(game: string, gpu: string, s: Specs, goal: string, offset = 0) {
+export function quality(gpu: string, s: Specs, goal: string, offset = 0) {
   const power = score(gpu);
   let level = power === undefined ? tier(gpu, s.vram) : power >= 200 ? 3 : power >= 125 ? 2 : power >= 80 ? 1 : 0;
   level += offset;
@@ -31,7 +31,11 @@ export function advise(game: string, gpu: string, s: Specs, goal: string, offset
   if (s.height > 1600) level--;
   if (goal === "144") level--;
   if (goal === "beauty") level++;
-  level = Math.max(0, Math.min(3, level));
+  return Math.max(0, Math.min(3, level));
+}
+
+export function advise(game: string, gpu: string, s: Specs, goal: string, offset = 0) {
+  const level = quality(gpu, s, goal, offset);
   const q = presets[level];
   const textures = presets[s.vram >= 10 ? 3 : s.vram >= 8 ? 2 : s.vram >= 6 ? 1 : 0];
   const up = level === 3 && goal !== "144" ? "выключен или в режиме Quality" : level >= 1 ? "Quality" : "Performance";
@@ -92,7 +96,7 @@ function Advisor() {
           {history[0][1] < target * 0.9 && <p role="status">До цели не хватает. Снизьте тени, затем включите или усильте DLSS / FSR.</p>}
         </>}
         {game[1].toLowerCase().includes("counter-strike") && <div className="bar">
-          <button className="primary" onClick={() => { const list = advise(game[1], gpu, specs, goal, offset); const level = list[0].includes("High") ? (goal === "beauty" ? 3 : 2) : 0; apply("cs2_apply", { level, vram: specs.vram }, "Настройки CS2 применены. Прежние сохранены"); }}>Применить в CS2</button>
+          <button className="primary" onClick={() => { const level = quality(gpu, specs, goal, offset); apply("cs2_apply", { level, vram: specs.vram }, "Настройки CS2 применены. Прежние сохранены"); }}>Применить в CS2</button>
           <button className="chip" onClick={() => apply("cs2_restore", {}, "Прежние настройки возвращены")}>Вернуть мои</button>
         </div>}
         {msg && <p role="status">{msg}</p>}
@@ -116,10 +120,14 @@ function Driver() {
   );
 }
 
+// таймер живёт вне компонента: переход на другую вкладку не отменяет откат
+let hzTimer: number | undefined;
+let hzReverted = () => {};
+
 function PcCheck() {
   const [list, setList] = useState<Check[]>([]);
   const [before, setBefore] = useState(stored);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(() => hzTimer !== undefined);
   const [message, setMessage] = useState("");
   const load = () => invoke<Check[]>("pc_check").then(setList);
   useEffect(() => { load(); }, []);
@@ -129,22 +137,24 @@ function PcCheck() {
     catch (e) { setMessage(String(e)); return false; }
   };
   // новая частота возвращается сама, если её не подтвердили за 15 секунд
-  useEffect(() => {
-    if (!confirm) return;
-    const t = setTimeout(() => { apply("hz", confirm); setConfirm(null); }, 15000);
-    return () => clearTimeout(t);
-  }, [confirm]);
+  useEffect(() => { hzReverted = () => { setConfirm(false); load(); }; return () => { hzReverted = () => {}; }; }, []);
+  const startRevert = (old: string) => {
+    clearTimeout(hzTimer);
+    hzTimer = window.setTimeout(() => { hzTimer = undefined; invoke("pc_fix", { id: "hz", value: old }).finally(() => hzReverted()); }, 15000);
+    setConfirm(true);
+  };
+  const keepHz = () => { clearTimeout(hzTimer); hzTimer = undefined; setConfirm(false); };
   return (
     <section className="panel">
       {message && <p role="status">{message}</p>}
-      {confirm && <div className="bar"><strong>Картинка в порядке? Через 15 секунд верну как было.</strong><button className="primary" onClick={() => setConfirm(null)}>Оставить</button></div>}
+      {confirm && <div className="bar"><strong>Картинка в порядке? Через 15 секунд верну как было.</strong><button className="primary" onClick={keepHz}>Оставить</button></div>}
       <Driver />
       {list.map((c) => (
         <div key={c.id} className="bar head">
           <span><strong>{c.ok ? "✓ " : ""}{c.title}</strong><br />{c.current}{c.id === "hz" && !c.ok && `, можно ${c.target} Гц`}</span>
           <span className="bar">
             {(!c.ok || c.id === "driver") && <button className="act" onClick={async () => {
-              if (await apply(c.id, c.target) && c.id !== "driver") { keep({ ...before, [c.id]: c.value }); if (c.id === "hz") setConfirm(c.value); }
+              if (await apply(c.id, c.target) && c.id !== "driver") { keep({ ...before, [c.id]: c.value }); if (c.id === "hz") startRevert(c.value); }
             }}>{c.button}</button>}
             {before[c.id] && before[c.id] !== c.value && <button onClick={() => apply(c.id, before[c.id])}>Вернуть как было</button>}
           </span>

@@ -36,10 +36,10 @@ pub fn cs2_apply(level: u8, vram: u64) -> R<usize> {
     if sysinfo_running("cs2.exe") { return Err("Сначала закройте CS2".into()); }
     let l = level.min(3);
     let values = [
-        ("setting.shaderquality", u8::from(l >= 2)), ("setting.videocfg_shadow_quality", l),
-        ("setting.videocfg_texture_detail", if vram >= 8 { 2 } else { 1 }), ("setting.videocfg_particle_detail", l),
-        ("setting.videocfg_ao_detail", l), ("setting.videocfg_hdr_detail", if l >= 2 { 3 } else { 0 }),
-        ("setting.msaa_samples", [0, 2, 4, 8][l as usize]), ("setting.videocfg_fsr_detail", if l == 0 { 2 } else { 0 }),
+        ("setting.shaderquality", u8::from(l >= 2)), ("setting.videocfg_shadow_quality", if l == 0 { 0 } else { 2 }),
+        ("setting.videocfg_texture_detail", if vram >= 8 { 2 } else if vram >= 6 { 1 } else { 0 }), ("setting.videocfg_particle_detail", u8::from(l >= 2)),
+        ("setting.videocfg_ao_detail", if l >= 2 { 2 } else { 0 }), ("setting.videocfg_hdr_detail", if l >= 2 { 3 } else { 0 }),
+        ("setting.msaa_samples", [2, 2, 4, 4][l as usize]), ("setting.videocfg_fsr_detail", if l == 0 { 2 } else { 0 }),
     ];
     let files = cs2_files();
     if files.is_empty() { return Err("Файл настроек CS2 не найден. Запустите игру хотя бы раз".into()); }

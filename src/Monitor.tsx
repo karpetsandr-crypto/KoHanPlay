@@ -26,7 +26,7 @@ export function useGpu() {
 export function Overlay() {
   useEffect(() => {
     const w = getCurrentWindow();
-    const fit = () => w.setSize(config().temps ? new LogicalSize(260, 80) : config().row ? new LogicalSize(900, 90) : new LogicalSize(230, 280)).catch(() => {});
+    const fit = () => w.setSize(config().temps ? new LogicalSize(260, 80) : config().row ? new LogicalSize(900, 90) : new LogicalSize(230, 280)).then(() => invoke("overlay_place", { corner: config().corner })).catch(() => {});
     fit();
     const i = setInterval(fit, 3000);
     return () => clearInterval(i);
