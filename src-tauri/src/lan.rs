@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 fn flag(handle: &AppHandle) -> R<PathBuf> { Ok(handle.path().app_data_dir().map_err(err)?.join("lan.stop")) }
 fn bin(handle: &AppHandle, name: &str) -> R<PathBuf> { Ok(handle.path().resource_dir().map_err(err)?.join("bin").join(name)) }
 
-// значения попадают в командную строку с правами администратора, поэтому только безопасные символы
+// значения передаются программе с правами администратора, поэтому только безопасные символы
 fn safe(text: &str, extra: &str) -> bool {
     !text.is_empty() && text.len() <= 100 && text.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c) || extra.contains(c))
 }
@@ -29,21 +29,10 @@ pub fn lan_start(handle: AppHandle, name: String, secret: String, node: String, 
     std::thread::sleep(std::time::Duration::from_secs(4));
     std::fs::remove_file(&stop).map_err(err)?;
     let host: String = crate::remote::pc_name().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let relay = if relay { " --enable-udp-broadcast-relay" } else { "" };
-    let kill = "(taskkill /f /im easytier-core.exe & exit)";
-    // окно следит за сетью и закрывает её по флагу или после выхода из лаунчера
-    let args = format!(r#"/c start "" /b "{}" -d --network-name {name} --network-secret {secret} --hostname pc-{host} -p {node}{relay} & for /l %i in (0,0,1) do @((if exist "{}" {kill}) & (tasklist /fi "imagename eq kohanplay.exe" | find /i "kohanplay" >nul || {kill}) & ping -n 3 127.0.0.1 >nul)"#,
-        core.display(), stop.display());
-    #[cfg(windows)]
-    {
-        let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
-        let (verb, file, args) = (w("runas"), w("cmd.exe"), w(&args));
-        let code = unsafe { windows_sys::Win32::UI::Shell::ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), args.as_ptr(), std::ptr::null(), 0) };
-        if code as isize <= 32 { return Err("Без прав администратора сеть не создать".into()); }
-        return Ok(());
-    }
-    #[cfg(not(windows))]
-    { let _ = args; Err("Только для Windows".into()) }
+    let (core, stop, pid, host) = (core.display().to_string(), stop.display().to_string(), std::process::id().to_string(), format!("pc-{host}"));
+    let mut args = vec!["--lan", &core, &stop, &pid, "-d", "--network-name", &name, "--network-secret", &secret, "--hostname", &host, "-p", &node];
+    if relay { args.push("--enable-udp-broadcast-relay"); }
+    crate::helper::run(&args).map_err(|_| "Без прав администратора сеть не создать".into())
 }
 
 // участники сети; пусто, пока не подключены

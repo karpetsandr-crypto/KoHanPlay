@@ -87,14 +87,17 @@ pub fn overlay_place(handle: AppHandle, corner: u8) -> R<()> {
 // один раз добавляет пользователя в группу "Пользователи журналов производительности"
 #[tauri::command]
 pub fn allow_fps() -> R<()> {
-    let user = std::env::var("USERNAME").map_err(err)?.replace('\'', "''");
-    crate::elevated("powershell.exe", &format!("-NoProfile -Command \"Add-LocalGroupMember -SID S-1-5-32-559 -Member '{user}'\""), "C:\\")
+    let user = std::env::var("USERNAME").map_err(err)?;
+    crate::helper::run(&["--allow-fps", &user])
 }
 
 #[tauri::command]
 pub fn before_update(handle: AppHandle) {
     if let Some(w) = handle.get_webview_window("overlay") { let _ = w.hide(); }
     crate::fps::stop();
+    let _ = std::process::Command::new("taskkill").args(["/f", "/im", "KoHanSensors.exe"]).status();
+    // помощник сети должен успеть закрыться, иначе обновление не заменит файл
     let _ = crate::lan::lan_stop(handle.clone());
+    std::thread::sleep(std::time::Duration::from_secs(2));
     crate::remote::tunnel_stop();
 }

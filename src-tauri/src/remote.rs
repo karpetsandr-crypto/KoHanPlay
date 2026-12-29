@@ -183,29 +183,37 @@ fn sunshine_exe() -> R<String> {
     if std::path::Path::new(&exe).is_file() { Ok(exe) } else { Err("Sunshine не установлен".into()) }
 }
 
+fn bundled(handle: &AppHandle, name: &str) -> R<std::path::PathBuf> {
+    let file = handle.path().resource_dir().map_err(err)?.join("bin").join(name);
+    if file.is_file() { Ok(file) } else { Err("Файла нет в установке, переустановите KoHanPlay".into()) }
+}
+
 #[tauri::command(async)]
-pub fn sunshine_install() -> R<()> {
-    let file = std::env::temp_dir().join("sunshine-installer.msi");
-    let reply = ureq::get("https://github.com/LizardByte/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-installer.msi").call().map_err(err)?;
-    std::io::copy(&mut reply.into_reader(), &mut std::fs::File::create(&file).map_err(err)?).map_err(err)?;
-    Command::new("msiexec").arg("/i").arg(&file).spawn().map(|_| ()).map_err(err)
+pub fn sunshine_install(handle: AppHandle) -> R<()> {
+    let file = bundled(&handle, "Sunshine.msi")?;
+    Command::new("msiexec").arg("/i").arg(file).spawn().map(|_| ()).map_err(err)
+}
+
+// запущена ли служба: None, если Sunshine не установлен
+#[tauri::command(async)]
+pub fn sunshine_status() -> Option<bool> {
+    let mut c = Command::new("sc");
+    c.args(["query", "SunshineService"]);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
+    let out = c.output().ok().filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&out.stdout).contains("RUNNING"))
+}
+
+#[tauri::command]
+pub fn sunshine_service(start: bool) -> R<()> {
+    crate::helper::run(&["--service", if start { "start" } else { "stop" }])
 }
 
 // драйверы виртуального геймпада: ViGEmBus бесплатный, libvirtualhid полностью работает только с лицензией
-#[tauri::command(async)]
-pub fn gamepad_install() -> R<()> {
-    for (url, name) in [
-        ("https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe", "vigembus.exe"),
-        ("https://github.com/LizardByte/libvirtualhid/releases/download/v2026.914.1218.10/libvirtualhid-Windows-AMD64-driver-installer.msi", "libvirtualhid.msi"),
-    ] {
-        let file = std::env::temp_dir().join(name);
-        let reply = ureq::get(url).call().map_err(err)?;
-        std::io::copy(&mut reply.into_reader(), &mut std::fs::File::create(&file).map_err(err)?).map_err(err)?;
-        // start /wait показывает запрос администратора и ждёт конца установки
-        let status = Command::new("cmd").args(["/c", "start", "/wait", ""]).arg(&file).status().map_err(err)?;
-        if !status.success() { return Err(format!("Установка {name} прервана")); }
-    }
-    Ok(())
+#[tauri::command]
+pub fn gamepad_install(handle: AppHandle) -> R<()> {
+    crate::elevated(&bundled(&handle, "ViGEmBus_setup.exe")?.to_string_lossy(), "", "C:\\")
 }
 
 // задаёт Sunshine свой пароль, чтобы управлять им из лаунчера
@@ -213,7 +221,7 @@ pub fn gamepad_install() -> R<()> {
 pub fn sunshine_setup(app: State<App>) -> R<()> {
     let exe = sunshine_exe()?;
     let pass = format!("{:016x}", random());
-    crate::elevated("cmd.exe", &format!("/c \"\"{exe}\" --creds kohanplay {pass} & net stop SunshineService & net start SunshineService\""), r"C:\")?;
+    crate::helper::run(&["--sunshine-setup", &exe, &pass])?;
     set(&app, "sunshine", &pass)
 }
 

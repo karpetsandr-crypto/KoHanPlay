@@ -4,6 +4,7 @@ mod card;
 mod extra;
 mod fps;
 mod gpu;
+mod helper;
 mod lan;
 mod pc;
 mod remote;
@@ -348,7 +349,6 @@ fn sample(app: &App) -> R<[Option<u32>; 10]> {
         out[4] = gpu::temperature();
     }
     out[6] = fps::current();
-    out[7] = temps::cpu();
     let [power, clock, fan] = temps::gpu();
     out[5] = out[5].or(power);
     (out[8], out[9]) = (clock, fan);
@@ -383,6 +383,7 @@ fn stop_game(app: &App, id: i64) -> R<()> {
 }
 
 fn main() {
+    if helper::handle(&std::env::args().collect::<Vec<_>>()) { return; }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|a| a == "--play") { play_from_args(app, &args); return; }
@@ -442,7 +443,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, temps::cpu_temp_install, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Specs } from "./Optimize";
 
@@ -24,6 +24,14 @@ export function AiMode({ game, specs, gpu, fps, goal = "60" }: { game: string; s
   const [chat, setChat] = useState<Msg[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const request = useRef(0);
+  useEffect(() => {
+    if (!busy) return;
+    setSeconds(0);
+    const i = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(i);
+  }, [busy]);
   useEffect(() => { invoke<boolean>("ai_has_key").then(setHasKey); }, []);
   useEffect(() => { setChat([]); }, [game]);
   const aim = goal === "beauty" ? "лучшая картинка при 60 FPS" : `${goal} FPS`;
@@ -46,10 +54,12 @@ export function AiMode({ game, specs, gpu, fps, goal = "60" }: { game: string; s
     const sent = chat.length === 0 || (text !== walk && !known) ? full(text) : text;
     const next: Msg[] = [...chat, [false, text, sent]];
     setChat(next); setQuestion(""); setBusy(true); setMsg("");
+    const mine = ++request.current;
     try {
       const reply = await invoke<string>("ai_ask", { chat: next.map((m) => [m[0], m[2] ?? m[1]]) });
+      if (mine !== request.current) return;
       setChat([...next, [true, reply]]);
-    } catch (e) { setMsg(String(e)); setChat(chat); setQuestion(text); }
+    } catch (e) { if (mine !== request.current) return; setMsg(String(e)); setChat(chat); setQuestion(text); }
     setBusy(false);
   };
   return (
@@ -60,7 +70,7 @@ export function AiMode({ game, specs, gpu, fps, goal = "60" }: { game: string; s
           <p>{hasKey ? "Чат в лаунчере. ИИ знает ваше железо и игру." : "Без ключа: вопрос копируется и открывается мини-окно Gemini."} ИИ может ошибаться.</p>
           <div className="bar">{quick.map((q) => <button key={q} className="chip" disabled={busy} onClick={() => ask(q)}>{q}</button>)}</div>
           {chat.map(([ai, text], i) => <div key={i} className={ai ? "bubble ai-bubble" : "bubble"}>{ai ? <Rich text={text} /> : text}</div>)}
-          {busy && <p>Думаю…</p>}
+          {busy && <div className="bar"><span>Думаю… {seconds} с</span><button className="chip" onClick={() => { request.current++; setBusy(false); setChat(chat.slice(0, -1)); }}>Отменить</button></div>}
           {msg && <p role="status">{msg}</p>}
           <div className="bar">
             <input className="search" aria-label="Вопрос" placeholder="Задайте свой вопрос" value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ask(question)} />

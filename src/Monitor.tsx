@@ -43,8 +43,7 @@ export function Overlay() {
   const cfg = config();
   return (
     <div className={cfg.row ? "hud row" : "hud"} style={{ opacity: cfg.opacity / 100 }}>
-      {cfg.temps && <div className="big"><span>CPU <b>{now[7] ?? "—"}°</b></span><span>GPU <b>{now[4] ?? "—"}°</b></span></div>}
-      {!cfg.temps && rows.map(([n, u], i) => cfg.show.includes(i) && now[i] != null && <div key={n}><span>{n}</span><b>{now[i]}{u}</b></div>)}
+      {rows.map(([n, u], i) => cfg.show.includes(i) && now[i] != null && <div key={n}><span>{n}</span><b>{now[i]}{u}</b></div>)}
       {warnings(now, cfg).map((w) => <p key={w}>{w}</p>)}
     </div>
   );
@@ -74,15 +73,15 @@ function Storage() {
 export function Monitor() {
   const history = useHistory();
   const gpu = useGpu();
-  const [peak, setPeak] = useState([0, 0]);
-  useEffect(() => { invoke<number[]>("peaks").then(setPeak).catch(() => {}); }, [history]);
+  const [peak, setPeak] = useState(0);
+  useEffect(() => { invoke<number>("peaks").then(setPeak).catch(() => {}); }, [history]);
   const [games, setGames] = useState<[number, string, string, string, boolean, number][]>([]);
   useEffect(() => { invoke<typeof games>("list").then(setGames).catch(() => {}); }, []);
   const top = games.filter((g) => g[5] >= 60).sort((a, b) => b[5] - a[5]).slice(0, 5);
   return (
     <>
       {gpu && <h2>{gpu}</h2>}
-      <p>Максимум с запуска: процессор {peak[0] || "—"} °C, видеокарта {peak[1] || "—"} °C</p>
+      <p>Максимум с запуска: видеокарта {peak || "—"} °C</p>
       <div className={`charts n${rows.filter((_, i) => history.at(-1)?.[i] != null).length}`}>
         {rows.map(([n, u], i) => {
           if (history.at(-1)?.[i] == null) return null;

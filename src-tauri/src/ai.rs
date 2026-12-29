@@ -43,16 +43,16 @@ pub fn ai_ask(app: State<App>, chat: Vec<(bool, String)>) -> R<String> {
     // если основная модель занята, недоступна или исчерпан её лимит, пробуем облегчённую
     let mut failure = String::new();
     let mut text = None;
-    for model in ["gemini-flash-latest", "gemini-flash-lite-latest"] {
+    for model in ["gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-flash-latest"] {
         let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
         match ureq::post(&url).set("x-goog-api-key", &key).set("Content-Type", "application/json")
-            .timeout(std::time::Duration::from_secs(90)).send_string(&body) {
+            .timeout(std::time::Duration::from_secs(30)).send_string(&body) {
             Ok(r) => { text = Some(r.into_string().map_err(err)?); break; }
             Err(ureq::Error::Status(code, r)) => {
                 failure = explain(code, &r.into_string().unwrap_or_default());
                 if !matches!(code, 404 | 429 | 500 | 503) { break; }
             }
-            Err(e) => { failure = format!("Нет связи с Google: {e}"); break; }
+            Err(e) => { failure = format!("Нет связи с Google. Проверьте интернет, VPN и антивирус.\n{e}"); }
         }
     }
     let Some(text) = text else { return Err(failure) };

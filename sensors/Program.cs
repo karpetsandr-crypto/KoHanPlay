@@ -10,22 +10,14 @@ static class Program
 {
     static void Main()
     {
-        using var mutex = new Mutex(true, "KoHanSensors", out bool first);
+        using var mutex = new Mutex(true, "KoHanSensorsGpu", out bool first);
         if (!first) return;
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "KoHanPlay");
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "KoHanPlay");
         Directory.CreateDirectory(dir);
-        var computer = new Computer { IsCpuEnabled = true, IsGpuEnabled = true };
+        var computer = new Computer { IsGpuEnabled = true };
         computer.Open();
         while (Process.GetProcessesByName("kohanplay").Length > 0)
         {
-            foreach (var cpu in computer.Hardware.Where(h => h.HardwareType == HardwareType.Cpu))
-            {
-                cpu.Update();
-                var temps = cpu.Sensors.Where(s => s.SensorType == SensorType.Temperature && s.Value > 0).ToList();
-                var best = temps.FirstOrDefault(s => s.Name.Contains("Package") || s.Name.Contains("Tctl"))?.Value ?? temps.Max(s => s.Value);
-                if (best != null)
-                    try { File.WriteAllText(Path.Combine(dir, "cpu.txt"), ((int)best.Value).ToString()); } catch (IOException) { }
-            }
             // мощность (Вт), частота ядра (МГц), вентилятор (об/мин); 0 = нет датчика
             var gpu = computer.Hardware.Where(h => h.HardwareType == HardwareType.GpuAmd || h.HardwareType == HardwareType.GpuIntel || h.HardwareType == HardwareType.GpuNvidia)
                 .OrderByDescending(h => h.HardwareType != HardwareType.GpuIntel).FirstOrDefault();

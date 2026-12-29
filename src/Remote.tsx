@@ -39,6 +39,8 @@ export function Remote() {
   const [info, setInfo] = useState<[boolean, string, number] | null>(null);
   const [pin, setPin] = useState("");
   const [msg, setMsg] = useState("");
+  const [running, setRunning] = useState<boolean | null>(null);
+  useEffect(() => { const f = () => invoke<boolean | null>("sunshine_status").then(setRunning).catch(() => {}); f(); const i = setInterval(f, 4000); return () => clearInterval(i); }, []);
   const load = () => invoke<[boolean, string, number]>("remote_info").then(setInfo);
   useEffect(() => { load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, []);
   const act = async (cmd: string, ok: string, args?: Record<string, unknown>) => {
@@ -85,6 +87,10 @@ export function Remote() {
       </section>}
       <section className="panel">
         <h2>Трансляция (Sunshine)</h2>
+        <div className="bar">
+          <span>{running === null ? "Не установлен" : running ? "● Работает" : "○ Остановлен"}</span>
+          {running !== null && <button className="chip" onClick={() => act("sunshine_service", "Выполняю", { start: !running })}>{running ? "Остановить" : "Запустить"}</button>}
+        </div>
         <div className="bar">
           <button className="act" onClick={() => act("sunshine_install", "Дождитесь конца установки в чёрном окне")}>1. Установить</button>
           <button className="act" onClick={() => act("sunshine_setup", "Настроено")}>2. Настроить</button>
