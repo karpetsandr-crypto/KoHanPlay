@@ -23,7 +23,7 @@ function tab(i){[0,1,2].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelector
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";if(r.error==="pair"&&app){const c=app.takeCode();if(c){$("c").value=c;pair();return}}if(r.error&&r.error!=="pair")$("m").textContent=r.error;$("main").hidden=!r.games;if(!r.games)return;
 const far=location.protocol==="https:";$("far").hidden=!far;$("st").hidden=far||!app;
-if(app&&r.away)app.saveAway(r.away);$("s").textContent="";[["CPU","%"],["RAM","%"],["GPU","%"],["VRAM","%"],["Температура","°"],["Мощность"," Вт"],["FPS",""],["Процессор","°"]].forEach(([n,u],i)=>{if(r.stats[i]!=null){const d=el("div",n,$("s"));el("b",r.stats[i]+u,d)}});
+if(app&&r.away)app.saveAway(r.away);$("s").textContent="";[["CPU","%"],["RAM","%"],["GPU","%"],["VRAM","%"],["Температура","°"],["Мощность"," Вт"],["FPS",""],["Процессор","°"],["Частота"," МГц"],["Вентилятор"," об/мин"]].forEach(([n,u],i)=>{if(r.stats[i]!=null){const d=el("div",n,$("s"));el("b",r.stats[i]+u,d)}});
 const key=JSON.stringify(r.games);if(key===shown)return;shown=key;$("g").textContent="";
 for(const g of r.games){const d=el("div","",$("g")),img=el("img","",d);img.alt="";el("span",g.name,d);const b=el("button",g.running?"Закрыть":"▶ Играть",d);b.className=g.running?"":"p";b.onclick=()=>{if(!g.running||confirm("Закрыть игру? Несохранённое пропадёт."))go(g.running?"stop":"play",g.id)};
 if(covers[g.id])img.src=covers[g.id];else call({cmd:"cover",id:g.id}).then(c=>{if(c.src)img.src=covers[g.id]=c.src})}}catch{$("m").textContent="Нет связи с ПК"}}

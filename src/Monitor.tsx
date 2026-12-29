@@ -26,7 +26,15 @@ export function useGpu() {
 export function Overlay() {
   useEffect(() => {
     const w = getCurrentWindow();
-    const fit = () => w.setSize(config().temps ? new LogicalSize(260, 80) : config().row ? new LogicalSize(900, 90) : new LogicalSize(230, 280)).then(() => invoke("overlay_place", { corner: config().corner })).catch(() => {});
+    const fit = async () => {
+      const c = config();
+      const hud = document.querySelector<HTMLElement>(".hud");
+      if (!hud) return;
+      await w.setSize(new LogicalSize(Math.ceil(hud.offsetWidth) + 8, Math.ceil(hud.offsetHeight) + 8)).catch(() => {});
+      document.body.dataset.corner = String(c.corner);
+      // размер применяется не мгновенно
+      setTimeout(() => invoke("overlay_place", { corner: c.corner }).catch(() => {}), 150);
+    };
     fit();
     const i = setInterval(fit, 3000);
     return () => clearInterval(i);
@@ -78,7 +86,7 @@ export function Monitor() {
       <div className={`charts n${rows.filter((_, i) => history.at(-1)?.[i] != null).length}`}>
         {rows.map(([n, u], i) => {
           if (history.at(-1)?.[i] == null) return null;
-          const max = i === 5 || i === 6 ? Math.max(100, ...history.map((h) => h[i] ?? 0)) : 100;
+          const max = [5, 6, 8, 9].includes(i) ? Math.max(100, ...history.map((h) => h[i] ?? 0)) : 100;
           const now = history.at(-1)?.[i];
           return (
             <section className="panel" key={n}>

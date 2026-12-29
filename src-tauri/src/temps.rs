@@ -20,6 +20,18 @@ pub fn cpu() -> Option<u32> {
     std::fs::read_to_string(file).ok()?.trim().parse().ok()
 }
 
+// [мощность, частота, вентилятор] от того же помощника
+pub fn gpu() -> [Option<u32>; 3] {
+    let read = || {
+        let file = std::path::Path::new(&std::env::var("PROGRAMDATA").ok()?).join("KoHanPlay").join("gpu.txt");
+        if file.metadata().ok()?.modified().ok()?.elapsed().ok()? > Duration::from_secs(5) { return None; }
+        std::fs::read_to_string(file).ok()
+    };
+    let text = read().unwrap_or_default();
+    let mut parts = text.split(';').map(|v| v.trim().parse::<u32>().ok().filter(|n| *n > 0));
+    [parts.next().flatten(), parts.next().flatten(), parts.next().flatten()]
+}
+
 pub fn start(handle: AppHandle) {
     quiet("schtasks", &["/run", "/tn", "KoHanPlaySensors"]);
     thread::spawn(move || loop {

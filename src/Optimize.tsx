@@ -29,7 +29,7 @@ export function quality(gpu: string, s: Specs, goal: string, offset = 0) {
   level += offset;
   if (s.height > 1100) level--;
   if (s.height > 1600) level--;
-  if (goal === "144") level--;
+  if (+goal >= 100) level--;
   if (goal === "beauty") level++;
   return Math.max(0, Math.min(3, level));
 }
@@ -39,7 +39,7 @@ export function advise(game: string, gpu: string, s: Specs, goal: string, offset
   const q = presets[level];
   const textures = presets[s.vram >= 10 ? 3 : s.vram >= 8 ? 2 : s.vram >= 6 ? 1 : 0];
   const up = level === 3 && goal !== "144" ? "выключен или в режиме Quality" : level >= 1 ? "Quality" : "Performance";
-  const scale = /RTX/i.test(gpu) ? `DLSS: ${up}` : `FSR: ${up}`;
+  const scale = /RTX/i.test(gpu) ? `DLSS: ${up}` : /\bArc\b/i.test(gpu) ? `XeSS: ${up} (если нет, FSR)` : `FSR: ${up}`;
   const rt = level === 3 && goal !== "144" ? "можно включить" : "выключить";
   const g = game.toLowerCase();
   let list: string[];
@@ -52,7 +52,7 @@ export function advise(game: string, gpu: string, s: Specs, goal: string, offset
     "— Изображение —", "Режим экрана: полноэкранный или «без рамки» для оверлея", `Разрешение: ${s.width}×${s.height}`, "Размытие в движении: выключить", "Глубина резкости и хроматическая аберрация: по вкусу, обычно выключить",
     "— Качество —", `Дальность прорисовки: ${q}`, `Растительность и толпа: ${low}`, `Эффекты и частицы: ${q}`, `Отражения: ${low}`, `Объёмный туман и облака: ${low}`, `Фоновое затенение (AO): ${level >= 2 ? "HBAO+ или выше" : "SSAO"}`, `Анизотропная фильтрация: ${level ? "16x" : "8x"}`, `Сглаживание: ${/RTX/i.test(gpu) ? "DLAA или TAA" : "TAA"}`,
     "— Плавность —", /RTX [45]/i.test(gpu) ? "Генерация кадров: включать в одиночных играх при базе от 60 FPS" : "Генерация кадров: по возможности не включать", "NVIDIA Reflex или Anti-Lag: включить", "Вертикальная синхронизация: выключить при G-Sync/FreeSync с ограничением FPS"];
-  return [...list, ...more, `Ограничение FPS: ${goal === "144" ? Math.min(s.hz, 144) : Math.min(s.hz, 60)} или вертикальная синхронизация`];
+  return [...list, ...more, `Ограничение FPS: ${+goal >= 100 ? Math.min(s.hz, +goal) : Math.min(s.hz, 60)} или вертикальная синхронизация`];
 }
 
 function Advisor() {
@@ -64,27 +64,27 @@ function Advisor() {
   const [note, setNote] = useState("");
   const [history, setHistory] = useState<[number, number, number][]>([]);
   useEffect(() => {
-    invoke<[number, string][]>("list").then((g) => { setGames(g); if (g[0]) setId(g[0][0]); });
+    invoke<[number, string][]>("list").then((g) => { setGames(g); const want = Number(localStorage.getItem("optGame")); localStorage.removeItem("optGame"); if (g[0]) setId(g.some((x) => x[0] === want) ? want : g[0][0]); });
     invoke<Specs>("specs").then(setSpecs);
     invoke<string | null>("gpu_name").then((n) => setGpu(n ?? ""));
   }, []);
   useEffect(() => { if (id) invoke<[string, [number, number, number][]]>("sessions", { id }).then(([n, h]) => { setNote(n); setHistory(h); }); }, [id]);
   const game = games.find((g) => g[0] === id);
-  const fps = history[0]?.[1], aim = goal === "144" ? 144 : 60;
+  const fps = history[0]?.[1], aim = +goal || 60;
   const offset = !fps ? 0 : fps < aim * 0.9 ? -1 : fps > aim * 1.6 ? 1 : 0;
   const [msg, setMsg] = useState("");
   const apply = async (cmd: string, args: Record<string, unknown>, ok: string) => { try { await invoke(cmd, args); setMsg(ok); } catch (e) { setMsg(String(e)); } };
   if (!specs) return <p>Определяю ваш ПК…</p>;
-  const target = goal === "144" ? 144 : 60;
+  const target = +goal || 60;
   return (
     <section className="panel">
       <p>{gpu || "Видеокарта не определена"} · VRAM {specs.vram || "?"} ГБ · RAM {specs.ram} ГБ · {specs.width}×{specs.height}, {specs.hz} Гц</p>
       <div className="bar">
         <select aria-label="Игра" value={id} onChange={(e) => setId(+e.target.value)}>{games.map((g) => <option key={g[0]} value={g[0]}>{g[1]}</option>)}</select>
-        {[["60", "60 FPS"], ["144", "144 FPS"], ["beauty", "Красивая картинка"]].map(([k, n]) => <button key={k} className="chip" aria-pressed={goal === k} onClick={() => setGoal(k)}>{n}</button>)}
+        {[["60", "60 FPS"], ["144", "144 FPS"], ...(specs.hz > 150 ? [[String(specs.hz), `${specs.hz} FPS`]] : []), ["beauty", "Красивая картинка"]].map(([k, n]) => <button key={k} className="chip" aria-pressed={goal === k} onClick={() => setGoal(k)}>{n}</button>)}
       </div>
       {game ? <>
-        <AiMode game={game[1]} specs={specs} gpu={gpu} fps={fps} />
+        <AiMode game={game[1]} specs={specs} gpu={gpu} fps={fps} goal={goal} />
         <Requirements id={id} specs={specs} gpu={gpu} />
         <h2>Наши советы</h2>
         {offset !== 0 && <p>Уровень {offset < 0 ? "понижен" : "повышен"}: в последнем сеансе было {fps} FPS.</p>}

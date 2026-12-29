@@ -8,7 +8,7 @@ import { Requirements } from "./Requirements";
 export type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Info = { text: string; genres: string[]; date: string; shots: string[]; back: string };
 
-export function GamePage({ game, cover, back, changed }: { game: Game; cover: React.ReactNode; back: () => void; changed: () => void }) {
+export function GamePage({ game, cover, back, changed, go }: { go: (page: "optimize") => void; game: Game; cover: React.ReactNode; back: () => void; changed: () => void }) {
   const [id, name, args, , fav, seconds, , running, admin] = game;
   const [info, setInfo] = useState<Info | null>(null);
   const [title, setTitle] = useState(name);
@@ -85,10 +85,7 @@ export function GamePage({ game, cover, back, changed }: { game: Game; cover: Re
         </div>
       </section>
       <section className="panel">
-        {pc && <AiMode game={name} specs={pc[0]} gpu={pc[1]} />}
-        {pc && <Requirements id={id} specs={pc[0]} gpu={pc[1]} />}
-        <h2>Графика под ваш ПК</h2>
-        <ul>{tips.map((t) => <li key={t}>{t}</li>)}</ul>
+        <button className="act" onClick={() => { localStorage.setItem("optGame", String(id)); go("optimize"); }}>Требования, советы и ИИ в «Оптимизации»</button>
         <label>Мои настройки<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => invoke("set_note", { id, note })} /></label>
       </section>
     </>

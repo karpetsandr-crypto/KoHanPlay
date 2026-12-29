@@ -77,7 +77,7 @@ pub fn overlay_place(handle: AppHandle, corner: u8) -> R<()> {
         if let Ok(Some(m)) = w.primary_monitor() {
             let (s, o) = (m.size(), w.outer_size().map_err(err)?);
             let x = if corner % 2 == 1 { s.width as i32 - o.width as i32 - 16 } else { 16 };
-            let y = if corner > 1 { s.height as i32 - o.height as i32 - 64 } else { 16 };
+            let y = if corner > 1 { s.height as i32 - o.height as i32 - 56 } else { 16 };
             w.set_position(tauri::PhysicalPosition::new(m.position().x + x, m.position().y + y)).map_err(err)?;
         }
     }

@@ -319,7 +319,7 @@ fn gpu_name() -> Option<String> {
 }
 
 #[tauri::command(async)]
-fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 8]> {
+fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 10]> {
     let visible = handle.get_webview_window("overlay").is_some_and(|w| w.is_visible().unwrap_or(false));
     if visible || !app.running.lock().map_err(err)?.is_empty() {
         if let Ok(r) = handle.path().resource_dir() { fps::start(r.join("bin/PresentMon.exe")); }
@@ -329,15 +329,15 @@ fn stats(handle: AppHandle, app: State<App>) -> R<[Option<u32>; 8]> {
     sample(&app)
 }
 
-fn sample(app: &App) -> R<[Option<u32>; 8]> {
+fn sample(app: &App) -> R<[Option<u32>; 10]> {
     // общий кэш: окно и оверлей не должны опрашивать датчики слишком часто
-    static LAST: Mutex<Option<(Instant, [Option<u32>; 8])>> = Mutex::new(None);
+    static LAST: Mutex<Option<(Instant, [Option<u32>; 10])>> = Mutex::new(None);
     let mut last = LAST.lock().map_err(err)?;
     if let Some((t, v)) = *last { if t.elapsed() < Duration::from_millis(900) { return Ok(v); } }
     let mut s = app.sys.lock().map_err(err)?;
     s.refresh_cpu_usage();
     s.refresh_memory();
-    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None, None, None];
+    let mut out = [Some(s.global_cpu_usage() as u32), Some((s.used_memory() * 100 / s.total_memory().max(1)) as u32), None, None, None, None, None, None, None, None];
     if let Some(d) = nvml().and_then(|n| n.device_by_index(0).ok()) {
         out[2] = d.utilization_rates().ok().map(|u| u.gpu);
         out[3] = d.memory_info().ok().map(|m| (m.used * 100 / m.total.max(1)) as u32);
@@ -349,6 +349,9 @@ fn sample(app: &App) -> R<[Option<u32>; 8]> {
     }
     out[6] = fps::current();
     out[7] = temps::cpu();
+    let [power, clock, fan] = temps::gpu();
+    out[5] = out[5].or(power);
+    (out[8], out[9]) = (clock, fan);
     *last = Some((Instant::now(), out));
     Ok(out)
 }

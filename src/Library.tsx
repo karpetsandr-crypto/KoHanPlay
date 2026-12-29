@@ -101,7 +101,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   const openEdit = (g: Game) => setEdit({ id: g[0], name: g[1], args: g[2], fav: g[4], admin: g[8], cover: null });
 
   const shownCard = games.find((g) => g[0] === card);
-  if (shownCard) return <GamePage key={shownCard[0]} game={shownCard} cover={<Cover id={shownCard[0]} name={shownCard[1]} version={version} />} back={() => setCard(null)} changed={() => { setVersion((v) => v + 1); load(); }} />;
+  if (shownCard) return <GamePage go={go} key={shownCard[0]} game={shownCard} cover={<Cover id={shownCard[0]} name={shownCard[1]} version={version} />} back={() => setCard(null)} changed={() => { setVersion((v) => v + 1); load(); }} />;
 
   return (
     <>
