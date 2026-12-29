@@ -32,6 +32,19 @@ jobs:
         run: |
           cd tunnel && go mod init kohanplay/tunnel && go get tailscale.com@latest && go mod tidy
           go build -ldflags "-s -w" -o ../src-tauri/bin/tunnel.exe .
+      - name: Компоненты для установщика
+        shell: bash
+        run: |
+          mkdir -p src-tauri/bin && cd src-tauri/bin
+          curl -fsSL -o PawnIO_setup.exe https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe
+          curl -fsSL -o ViGEmBus_setup.exe https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe
+          curl -fsSL -o Sunshine.msi https://github.com/LizardByte/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-installer.msi
+      - name: Датчик температуры процессора
+        shell: bash
+        run: |
+          dotnet build sensors -c Release -o sensors/out
+          mkdir -p src-tauri/bin
+          cp sensors/out/KoHanSensors.exe* sensors/out/*.dll src-tauri/bin/
       - run: npm install
       - name: Настройка обновлений
         shell: bash
