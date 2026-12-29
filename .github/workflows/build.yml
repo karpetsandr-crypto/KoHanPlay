@@ -36,7 +36,6 @@ jobs:
         shell: bash
         run: |
           mkdir -p src-tauri/bin && cd src-tauri/bin
-          curl -fsSL -o PawnIO_setup.exe https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe
           curl -fsSL -o ViGEmBus_setup.exe https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe
           curl -fsSL -o Sunshine.msi https://github.com/LizardByte/Sunshine/releases/latest/download/Sunshine-Windows-AMD64-installer.msi
       - name: Датчик температуры процессора
