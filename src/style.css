@@ -209,3 +209,5 @@ main>[role=status]{position:sticky;top:0;z-index:15;background:#1b1245;border:1p
 html.ov body{height:100vh;display:flex;align-items:flex-start;justify-content:flex-start;overflow:hidden}
 html.ov body[data-corner="1"]{justify-content:flex-end}html.ov body[data-corner="2"]{align-items:flex-end}html.ov body[data-corner="3"]{align-items:flex-end;justify-content:flex-end}
 html.ov .hud{width:max-content;min-width:200px}html.ov .hud.row{flex-wrap:nowrap}
+.letter{gap:8px;justify-items:center;padding:10px;text-align:center;background:radial-gradient(circle at 50% 30%,#3b1590,#0e0f2b 70%)}.letter b{font-size:64px}.letter span{font-size:15px;color:var(--text);overflow-wrap:anywhere}
+.covers{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}.covers img{aspect-ratio:2/3;object-fit:cover}

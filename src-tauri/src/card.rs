@@ -220,3 +220,18 @@ pub fn saves_import(handle: AppHandle, app: State<App>, id: i64, path: String) -
     if count == 0 { return Err("В архиве нет подходящих файлов. Для вручную выбранной папки укажите её сначала".into()); }
     Ok(count)
 }
+
+#[tauri::command(async)]
+pub fn cover_search(name: String) -> Vec<(String, String)> {
+    sources::covers(&name)
+}
+
+#[tauri::command(async)]
+pub fn cover_pick(handle: AppHandle, app: State<App>, id: i64, url: String) -> R<()> {
+    let bytes = sources::download(&url).ok_or("Эта картинка недоступна, выберите другую")?;
+    let dir = handle.path().app_data_dir().map_err(err)?.join("covers");
+    fs::create_dir_all(&dir).map_err(err)?;
+    let file = dir.join(format!("{id}-picked.jpg"));
+    fs::write(&file, bytes).map_err(err)?;
+    exec(&app, "UPDATE games SET cover=?2 WHERE id=?1", rusqlite::params![id, file.to_string_lossy()]).map(|_| ())
+}

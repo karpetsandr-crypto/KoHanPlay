@@ -43,6 +43,13 @@ APP_VERSION = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), "..", "s
 # камера не обязательна, иначе приложение считается неподходящим для ТВ
 sub("app/src/main/AndroidManifest.xml", "<application", '<uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n    <application')
 
+# телефон как камера
+shutil_path = os.path.join(os.path.dirname(sys.argv[1]), "CameraActivity.java")
+with open(shutil_path, encoding="utf-8") as src, open("app/src/main/java/com/limelight/CameraActivity.java", "w", encoding="utf-8") as dst:
+    dst.write(src.read())
+sub("app/src/main/AndroidManifest.xml", "<application", '<uses-permission android:name="android.permission.CAMERA" />\n    <application')
+sub("app/src/main/AndroidManifest.xml", "</application>", '<activity android:name=".CameraActivity" android:screenOrientation="landscape" />\n    </application>')
+
 # один значок: главным становится экран KoHanPlay, трансляция открывается из него
 m = "app/src/main/AndroidManifest.xml"
 text = open(m, encoding="utf-8").read()
@@ -69,3 +76,12 @@ sub("app/src/main/java/com/limelight/preferences/AddComputerManually.java", "sta
 
 sub(screen, "@VERSION@", APP_VERSION)
 sub(screen, "@REPO@", os.environ.get("GITHUB_REPOSITORY", "karpetsandr-crypto/KoHanPlay"))
+
+# цвета KoHanPlay на экранах трансляции
+for path in glob.glob("app/src/main/res/values*/styles.xml"):
+    text = open(path, encoding="utf-8").read().replace("#212121", "#080818")
+    items = '<item name="android:windowBackground">#080818</item>'
+    if re.search(r"values-v(2|3)\d", path):
+        items += '<item name="android:colorAccent">#B73EFF</item><item name="android:colorPrimary">#1A1545</item><item name="android:colorControlNormal">#B98CFF</item><item name="android:textColorPrimary">#ECE9FF</item>'
+    text = re.sub(r'(<style name="AppBaseTheme"[^>]*[^/]>)', r"\1" + items, text)
+    open(path, "w", encoding="utf-8").write(text)

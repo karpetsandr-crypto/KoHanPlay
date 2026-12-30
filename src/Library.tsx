@@ -16,7 +16,7 @@ const filters = ["Все", "Steam", "Epic", "Ubisoft", "EA", "Battle.net", "С �
 function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => { invoke<string | null>("cover", { id }).then(setSrc).catch(() => setSrc(null)); }, [id, version]);
-  return src ? <img className="cover" src={src} alt="" /> : <div className="cover letter">{name.slice(0, 1)}</div>;
+  return src ? <img className="cover" src={src} alt="" /> : <div className="cover letter"><b>{name.slice(0, 1)}</b><span>{name}</span></div>;
 }
 
 const hours = (sec: number) => (sec < 3600 ? `${Math.round(sec / 60)} мин` : `${(sec / 3600).toFixed(1)} ч`);

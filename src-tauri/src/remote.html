@@ -13,7 +13,7 @@ h1{font-size:26px;margin-bottom:14px}h1 b{color:#b73eff}button,input{font:inheri
 <p class="hint app">Пробная функция. Первый раз откроется страница входа в Tailscale: войдите в тот же аккаунт, что и на ПК, и вернитесь в приложение. Компьютер в трансляции добавится сам. Для мобильного интернета поставьте в настройках трансляции 720p и 10 Мбит/с.</p></div><button onclick="go('overlay')">Оверлей на ПК</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><p class="hint">После сна или выключения ПК с телефона не разбудить.</p><button onclick="power('shutdown','Выключить ПК?')">Выключить</button><button class="app" onclick="Android.settings()">Компьютеры и подключение</button></section>
 <section id="t3" class="col" hidden>
 <div class="keys"><button onclick="media('prev')">⏮</button><button class="p" onclick="media('play')">⏯</button><button onclick="media('next')">⏭</button><button onclick="media('down')">🔉</button><button onclick="media('mute')">🔇</button><button onclick="media('up')">🔊</button></div>
-<button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div></section>
+<button class="app" onclick="cam()">📷 Телефон как камера</button><p class="hint app">Только по домашнему Wi-Fi. Не закрывайте экран камеры.</p><button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div></section>
 <nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Мой ПК</button><button onclick="tab(2)">Управление</button><button onclick="tab(3)">Пульт</button></nav></main>
 <script>
 const $=id=>document.getElementById(id),app=window.Android,covers={};let shown="";
@@ -23,6 +23,7 @@ async function pair(){$("m").textContent="Проверяю…";try{const r=await
 async function go(cmd,id){const r=await call({cmd,id});$("m").textContent=r.error||"";load()}
 function power(c,t){if(confirm(t))go(c)}
 function tab(i){if(i===3)deck();[0,1,2,3].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
+async function cam(){const url=app.webcam&&app.webcam();if(url)await call({cmd:"webcam",url});else if(!app.webcam)$("m").textContent="Обновите приложение на телефоне"}
 const media=key=>call({cmd:"media",key});
 function sound(a){if(!a||!a.devices)return;$("mic").textContent=a.muted==null?"Микрофон не найден":a.muted?"🎙 Микрофон выключен":"🎙 Микрофон включён";$("mic").className=a.muted?"":"p";
 $("outs").textContent="";for(const d of a.devices){const b=el("button",(d.on?"✓ ":"")+d.name,$("outs"));b.className=d.on?"p":"";b.onclick=()=>audio("output",d.id)}}

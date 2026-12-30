@@ -19,6 +19,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
   const [places, setPlaces] = useState<string[] | null>(null);
   const [big, setBig] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
+  const [found, setFound] = useState<[string, string][] | null>(null);
   useEffect(() => {
     setInfo(null);
     invoke<Info | null>("details", { id }).then(setInfo).catch((e) => setMsg(String(e)));
@@ -81,8 +82,10 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
         <div className="bar">
           <button className="act" onClick={() => update({ name: title.trim() || name, args: params })}>Сохранить</button>
           <button className="chip" onClick={async () => { const c = await open({ filters: [{ name: "Картинки", extensions: ["jpg", "jpeg", "png"] }] }); if (c) update({ cover: c }); }}>Своя обложка</button>
+          <button className="chip" onClick={() => { setMsg("Ищу обложки…"); invoke<[string, string][]>("cover_search", { name: title }).then((f) => { setFound(f); setMsg(f.length ? "" : "Не нашлось. Упростите название выше или выберите свой файл"); }); }}>Подобрать обложку</button>
           <button className="chip" onClick={async () => { await invoke("remove", { id }); changed(); back(); }}>Убрать из библиотеки</button>
         </div>
+        {found && found.length > 0 && <div className="shots covers">{found.map(([n, url]) => <button key={url} title={n} onClick={() => { setFound(null); act("cover_pick", { id, url }, () => "Обложка сохранена"); }}><img src={url} alt={n} onError={(e) => (e.currentTarget.parentElement!.hidden = true)} /></button>)}</div>}
       </section>
       <section className="panel">
         <button className="act" onClick={() => { localStorage.setItem("optGame", String(id)); go("optimize"); }}>Требования, советы и ИИ в «Оптимизации»</button>

@@ -132,7 +132,7 @@ fn cover(handle: AppHandle, app: State<App>, id: i64) -> R<Option<String>> {
         let file = dir.join(format!("{id}.jpg"));
         if !file.is_file() {
             let name: String = app.db.lock().map_err(err)?.query_row("SELECT name FROM games WHERE id=?1", [id], |r| r.get(0)).map_err(err)?;
-            if let Some(bytes) = sources::online_cover(&name) {
+            if let Some(bytes) = sources::online_cover(&name).or_else(|| sources::similar_cover(&name)) {
                 std::fs::create_dir_all(&dir).map_err(err)?;
                 std::fs::write(&file, bytes).map_err(err)?;
             }
@@ -444,7 +444,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![remote::webcam_url, card::cover_search, card::cover_pick, remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

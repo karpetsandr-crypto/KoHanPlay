@@ -4,6 +4,11 @@ use std::{io::{Read, Write}, net::{IpAddr, TcpListener, TcpStream, UdpSocket}, p
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
+static CAMERA: Mutex<String> = Mutex::new(String::new());
+
+#[tauri::command]
+pub fn webcam_url() -> String { CAMERA.lock().map(|c| c.clone()).unwrap_or_default() }
+
 static TUNNEL: Mutex<Option<std::process::Child>> = Mutex::new(None);
 static AWAY: Mutex<(String, String)> = Mutex::new((String::new(), String::new())); // адрес и сообщение
 
@@ -156,6 +161,14 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
         "bright" => { crate::deck::brightness(id as usize, q["value"].as_u64().unwrap_or(100) as u32); Ok(json!({})) }
         "output" => Ok(crate::deck::audio(q["key"].as_str().map(str::to_string), false)),
         "mic" => Ok(crate::deck::audio(None, true)),
+        "webcam" => {
+            let url = q["url"].as_str().unwrap_or("");
+            // только адрес в домашней сети
+            let ok = url.strip_prefix("http://").and_then(|u| u.split(':').next()).and_then(|h| h.parse::<IpAddr>().ok()).is_some_and(local);
+            if !ok { return Err("Неверный адрес камеры".into()); }
+            *CAMERA.lock().map_err(err)? = url.to_string();
+            Ok(json!({}))
+        }
         "overlay" => { crate::toggle_overlay(handle.clone()); Ok(json!({})) }
         "sleep" => run("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
         "shutdown" => run("shutdown", &["/s", "/t", "15"]),

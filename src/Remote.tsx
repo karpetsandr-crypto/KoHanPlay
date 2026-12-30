@@ -41,6 +41,8 @@ export function Remote() {
   const [msg, setMsg] = useState("");
   const [running, setRunning] = useState<boolean | null>(null);
   useEffect(() => { const f = () => invoke<boolean | null>("sunshine_status").then(setRunning).catch(() => {}); f(); const i = setInterval(f, 4000); return () => clearInterval(i); }, []);
+  const [camera, setCamera] = useState("");
+  useEffect(() => { const i = setInterval(() => invoke<string>("webcam_url").then(setCamera).catch(() => {}), 2000); return () => clearInterval(i); }, []);
   const load = () => invoke<[boolean, string, number]>("remote_info").then(setInfo);
   useEffect(() => { load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, []);
   const act = async (cmd: string, ok: string, args?: Record<string, unknown>) => {
@@ -70,6 +72,13 @@ export function Remote() {
           <li>Появится PIN: введите его ниже и нажмите «3. Подключить».</li>
         </ol>
         <p>Пока вы вне дома, ПК должен быть включён, а KoHanPlay запущен.</p>
+      </section>
+      <section className="panel">
+        <h2>Телефон как камера (проба)</h2>
+        {camera ? <>
+          <img src={camera} alt="Видео с телефона" style={{ maxWidth: "100%", borderRadius: 12 }} />
+          <div className="bar"><button className="chip" onClick={() => navigator.clipboard.writeText(camera)}>Скопировать адрес видео</button><span>В OBS: источник «Браузер» с этим адресом, затем «Виртуальная камера»</span></div>
+        </> : <p>В приложении откройте «Пульт» → «Телефон как камера».</p>}
       </section>
       <section className="panel">
         <h2>Управление с телефона</h2>

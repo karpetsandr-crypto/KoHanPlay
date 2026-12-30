@@ -86,6 +86,46 @@ pub fn clean_name(raw: &str) -> String {
 }
 
 // обложка из Steam, только при точном совпадении названия
+// варианты обложек (название, адрес): Steam и GOG, ключи не нужны
+pub fn covers(name: &str) -> Vec<(String, String)> {
+    let fetch = |url: &str, params: &[(&str, &str)]| -> Option<serde_json::Value> {
+        let mut r = ureq::get(url).timeout(std::time::Duration::from_secs(8));
+        for p in params { r = r.query(p.0, p.1); }
+        serde_json::from_str(&r.call().ok()?.into_string().ok()?).ok()
+    };
+    // без подзаголовков и пометок издания поиск находит чаще
+    let short = clean_name(name).split([':', '(']).next().unwrap_or(name).replace("Reloaded Edition", "").trim().to_string();
+    let mut out = Vec::new();
+    if let Some(j) = fetch("https://store.steampowered.com/api/storesearch/", &[("term", &short), ("cc", "us"), ("l", "english")]) {
+        for i in j["items"].as_array().into_iter().flatten().take(6) {
+            if let (Some(id), Some(title)) = (i["id"].as_u64(), i["name"].as_str()) {
+                out.push((title.to_string(), format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_600x900.jpg")));
+            }
+        }
+    }
+    if let Some(j) = fetch("https://catalog.gog.com/v1/catalog", &[("query", &format!("like:{short}")), ("limit", "6")]) {
+        for i in j["products"].as_array().into_iter().flatten() {
+            if let (Some(title), Some(url)) = (i["title"].as_str(), i["coverVertical"].as_str()) { out.push((title.to_string(), url.to_string())); }
+        }
+    }
+    out
+}
+
+pub fn download(url: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let r = ureq::get(url).timeout(std::time::Duration::from_secs(8)).call().ok()?;
+    std::io::Read::read_to_end(&mut r.into_reader(), &mut out).ok()?;
+    Some(out)
+}
+
+// для автоматической обложки берём только похожее название
+pub fn similar_cover(name: &str) -> Option<Vec<u8>> {
+    let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let wanted = key(&clean_name(name));
+    covers(name).into_iter().filter(|c| { let k = key(&c.0); wanted.len() > 3 && (k.starts_with(&wanted) || (k.len() > 5 && wanted.starts_with(&k))) })
+        .find_map(|c| download(&c.1))
+}
+
 pub fn online_cover(name: &str) -> Option<Vec<u8>> {
     let id = steam_id(name)?;
     let mut out = Vec::new();

@@ -326,6 +326,21 @@ public class RemoteActivity extends Activity {
         web.postDelayed(() -> watch(seconds + 1, last), 1000);
     }
 
+    // открывает камеру и возвращает адрес видео для ПК
+    @JavascriptInterface
+    public String webcam() {
+        String ip = "";
+        try {
+            for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
+                for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses()))
+                    if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress() && (ip.isEmpty() || n.getName().startsWith("wlan"))) ip = a.getHostAddress();
+        } catch (java.net.SocketException ignored) { }
+        if (ip.isEmpty()) { toast("Подключите телефон к Wi-Fi"); return ""; }
+        String key = java.util.UUID.randomUUID().toString().replace("-", "");
+        startActivity(new Intent(this, CameraActivity.class).putExtra("key", key));
+        return "http://" + ip + ":8777/" + key;
+    }
+
     @JavascriptInterface public void stream() { startActivity(new Intent(this, PcView.class)); }
 
     @JavascriptInterface
