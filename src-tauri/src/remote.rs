@@ -151,6 +151,11 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
         "cover" => Ok(json!({ "src": crate::cover(handle.clone(), handle.state(), id)? })),
         "play" => crate::play(handle.clone(), handle.state(), id).map(|_| json!({})),
         "stop" => { crate::stop_game(&app, id)?; Ok(json!({})) }
+        "deck" => Ok(json!({ "monitors": crate::deck::monitors(), "audio": crate::deck::audio(None, false) })),
+        "media" => { crate::deck::media(q["key"].as_str().unwrap_or("")); Ok(json!({})) }
+        "bright" => { crate::deck::brightness(id as usize, q["value"].as_u64().unwrap_or(100) as u32); Ok(json!({})) }
+        "output" => Ok(crate::deck::audio(q["key"].as_str().map(str::to_string), false)),
+        "mic" => Ok(crate::deck::audio(None, true)),
         "overlay" => { crate::toggle_overlay(handle.clone()); Ok(json!({})) }
         "sleep" => run("rundll32.exe", &["powrprof.dll,SetSuspendState", "0,1,0"]),
         "shutdown" => run("shutdown", &["/s", "/t", "15"]),

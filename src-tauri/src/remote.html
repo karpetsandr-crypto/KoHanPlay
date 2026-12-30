@@ -3,7 +3,7 @@
 h1{font-size:26px;margin-bottom:14px}h1 b{color:#b73eff}button,input{font:inherit;color:#fff;border:1px solid #8a5cff55;border-radius:14px;background:#1a1545;padding:13px}.p{background:linear-gradient(90deg,#7a1ee8,#b73eff);border:0}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}#g div{display:grid;gap:8px;align-content:start}img,.no{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:16px;background:#1a1545}span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #s{display:grid;grid-template-columns:1fr 1fr;gap:12px}#s div{background:#131130;border:1px solid #8a5cff55;border-radius:18px;padding:16px;color:#9d98c4}#s b{display:block;font-size:30px;color:#26caff}
-.col{display:grid;gap:12px;margin-top:14px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px;background:#0d0b26f2}nav button{flex:1}nav [aria-pressed=true]{background:#7a1ee8}[hidden]{display:none!important}.hint{color:#9d98c4;font-size:13px}summary{padding:10px 0}details button{width:100%;margin-top:10px}button:focus,input:focus,select:focus,summary:focus{outline:4px solid #26caff;outline-offset:2px}button{transition:transform .12s,filter .12s}button:active{transform:scale(.95);filter:brightness(1.4)}</style>
+.col{display:grid;gap:12px;margin-top:14px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px;background:#0d0b26f2}nav button{flex:1}nav [aria-pressed=true]{background:#7a1ee8}[hidden]{display:none!important}.hint{color:#9d98c4;font-size:13px}summary{padding:10px 0}details button{width:100%;margin-top:10px}button:focus,input:focus,select:focus,summary:focus{outline:4px solid #26caff;outline-offset:2px}button{transition:transform .12s,filter .12s}button:active{transform:scale(.95);filter:brightness(1.4)}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{font-size:26px;padding:18px}label{display:grid;gap:6px}input[type=range]{padding:0}nav button{padding:13px 4px;font-size:13px}</style>
 <h1>KoHan<b>Play</b></h1><p id="m" role="status"></p>
 <div id="login" class="col" hidden><p>Введите код из лаунчера (раздел Remote). Из чужой сети сначала нажмите там «Привязать телефон из чужой сети».</p><input id="c" inputmode="numeric" placeholder="Код"><button class="p" onclick="pair()">Подключить</button></div>
 <main id="main" hidden><section id="t0"><div id="g"></div></section><section id="t1" hidden><div id="s"></div></section>
@@ -11,7 +11,10 @@ h1{font-size:26px;margin-bottom:14px}h1 b{color:#b73eff}button,input{font:inheri
 <div id="far" class="col" hidden><p><b>Вы в чужой сети.</b> Монитор, запуск игр и питание работают. Картинка игры на телефон без дополнительной настройки идёт только дома по Wi-Fi.</p>
 <button class="p app" onclick="Android.farPlay()">Играть из чужой сети</button>
 <p class="hint app">Пробная функция. Первый раз откроется страница входа в Tailscale: войдите в тот же аккаунт, что и на ПК, и вернитесь в приложение. Компьютер в трансляции добавится сам. Для мобильного интернета поставьте в настройках трансляции 720p и 10 Мбит/с.</p></div><button onclick="go('overlay')">Оверлей на ПК</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><p class="hint">После сна или выключения ПК с телефона не разбудить.</p><button onclick="power('shutdown','Выключить ПК?')">Выключить</button><button class="app" onclick="Android.settings()">Компьютеры и подключение</button></section>
-<nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Мой ПК</button><button onclick="tab(2)">Управление</button></nav></main>
+<section id="t3" class="col" hidden>
+<div class="keys"><button onclick="media('prev')">⏮</button><button class="p" onclick="media('play')">⏯</button><button onclick="media('next')">⏭</button><button onclick="media('down')">🔉</button><button onclick="media('mute')">🔇</button><button onclick="media('up')">🔊</button></div>
+<button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div></section>
+<nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Мой ПК</button><button onclick="tab(2)">Управление</button><button onclick="tab(3)">Пульт</button></nav></main>
 <script>
 const $=id=>document.getElementById(id),app=window.Android,covers={};let shown="";
 const token=()=>app?app.token():localStorage.token||"";
@@ -19,7 +22,13 @@ const call=async q=>(await fetch("/api",{method:"POST",body:JSON.stringify({...q
 async function pair(){$("m").textContent="Проверяю…";try{const r=await call({cmd:"pair",code:$("c").value.replace(/\s/g,"")});if(r.token){app?app.saveToken(r.token):localStorage.token=r.token;$("m").textContent="Подключено";await load()}else $("m").textContent=r.error}catch(e){$("m").textContent="Нет связи с ПК: "+e.message}}
 async function go(cmd,id){const r=await call({cmd,id});$("m").textContent=r.error||"";load()}
 function power(c,t){if(confirm(t))go(c)}
-function tab(i){[0,1,2].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
+function tab(i){if(i===3)deck();[0,1,2,3].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
+const media=key=>call({cmd:"media",key});
+function sound(a){if(!a||!a.devices)return;$("mic").textContent=a.muted==null?"Микрофон не найден":a.muted?"🎙 Микрофон выключен":"🎙 Микрофон включён";$("mic").className=a.muted?"":"p";
+$("outs").textContent="";for(const d of a.devices){const b=el("button",(d.on?"✓ ":"")+d.name,$("outs"));b.className=d.on?"p":"";b.onclick=()=>audio("output",d.id)}}
+async function audio(cmd,key){sound(await call({cmd,key}))}
+async function deck(){const r=await call({cmd:"deck"});if(r.error){$("m").textContent=r.error;return}sound(r.audio);$("mons").textContent="";
+r.monitors.forEach((m,i)=>{const d=el("label","Монитор "+(i+1)+(m.soft?" (программно)":""),$("mons")),x=el("input","",d);x.type="range";x.min=m.soft?50:0;x.max=100;x.value=m.value;x.onchange=()=>call({cmd:"bright",id:i,value:+x.value})})}
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";if(r.error==="pair"&&app){const c=app.takeCode();if(c){$("c").value=c;pair();return}}if(r.error&&r.error!=="pair")$("m").textContent=r.error;$("main").hidden=!r.games;if(!r.games)return;
 const far=location.protocol==="https:";$("far").hidden=!far;$("st").hidden=far||!app;
