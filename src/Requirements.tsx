@@ -5,7 +5,7 @@ import type { Specs } from "./Optimize";
 
 type Row = { name: string; need: string; mine: string; ok: boolean | null };
 
-function rows(html: string, specs: Specs, gpu: string): Row[] {
+export function rows(html: string, specs: Specs, gpu: string): Row[] {
   const lines = html.replace(/<br\s*\/?>|<\/li>/g, "\n").replace(/<[^>]*>/g, "").split("\n");
   const out: Row[] = [];
   for (const line of lines) {

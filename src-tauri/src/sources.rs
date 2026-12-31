@@ -59,7 +59,9 @@ pub fn ubisoft() -> Vec<Found> {
                 let dir: String = k.open_subkey(&id).ok()?.get_value("InstallDir").ok()?;
                 let path = Path::new(dir.trim_end_matches(['/', '\\']));
                 if !path.is_dir() { return None; }
-                let name = path.file_name()?.to_string_lossy().into_owned();
+                let folder = path.file_name()?.to_string_lossy().into_owned();
+                let name = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(format!(r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Uplay Install {id}"))
+                    .and_then(|u| u.get_value::<String, _>("DisplayName")).unwrap_or(folder);
                 Some(Found { kind: "ubisoft", target: id, name, dir })
             }).collect();
         }
@@ -67,12 +69,38 @@ pub fn ubisoft() -> Vec<Found> {
     Vec::new()
 }
 
+// название для сравнения: без издателя в начале, пометок издания и знаков
+pub fn key(name: &str) -> String {
+    let mut s = name.to_lowercase();
+    for word in ["tom clancy's", "tom clancy’s", "sid meier's", "deluxe edition", "ultimate edition", "gold edition", "complete edition", "definitive edition", "reloaded edition"] {
+        s = s.replace(word, " ");
+    }
+    s.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+// «GhostReconBreakpoint» из имени папки превращается в отдельные слова
+fn words(name: &str) -> String {
+    let mut out = String::new();
+    let mut small = false;
+    for c in clean_name(name).chars() {
+        if c.is_uppercase() && small { out.push(' '); }
+        small = c.is_lowercase();
+        if !"®™©".contains(c) { out.push(c); }
+    }
+    out
+}
+
 pub fn steam_id(name: &str) -> Option<u64> {
-    let clean = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
-    let text = ureq::get("https://store.steampowered.com/api/storesearch/").query("term", name).query("cc", "us").query("l", "english")
+    let wanted = key(name);
+    if wanted.is_empty() { return None; }
+    let text = ureq::get("https://store.steampowered.com/api/storesearch/").query("term", &words(name)).query("cc", "us").query("l", "english")
         .timeout(std::time::Duration::from_secs(8)).call().ok()?.into_string().ok()?;
     let j: serde_json::Value = serde_json::from_str(&text).ok()?;
-    j["items"].as_array()?.iter().find(|i| clean(i["name"].as_str().unwrap_or("")) == clean(name))?["id"].as_u64()
+    let found: Vec<(u64, String)> = j["items"].as_array()?.iter().filter_map(|i| Some((i["id"].as_u64()?, key(i["name"].as_str()?)))).collect();
+    // сначала точное совпадение, затем самое короткое название, содержащее искомое
+    found.iter().find(|f| f.1 == wanted)
+        .or_else(|| found.iter().filter(|f| wanted.len() > 6 && (f.1.contains(&wanted) || (f.1.len() > 6 && wanted.contains(&f.1)))).min_by_key(|f| f.1.len()))
+        .map(|f| f.0)
 }
 
 // убирает из имени папки версии и пометки сборки
@@ -94,7 +122,7 @@ pub fn covers(name: &str) -> Vec<(String, String)> {
         serde_json::from_str(&r.call().ok()?.into_string().ok()?).ok()
     };
     // без подзаголовков и пометок издания поиск находит чаще
-    let short = clean_name(name).split([':', '(']).next().unwrap_or(name).replace("Reloaded Edition", "").trim().to_string();
+    let short = words(name).split([':', '(']).next().unwrap_or(name).replace("Reloaded Edition", "").trim().to_string();
     let mut out = Vec::new();
     if let Some(j) = fetch("https://store.steampowered.com/api/storesearch/", &[("term", &short), ("cc", "us"), ("l", "english")]) {
         for i in j["items"].as_array().into_iter().flatten().take(6) {
@@ -120,9 +148,8 @@ pub fn download(url: &str) -> Option<Vec<u8>> {
 
 // для автоматической обложки берём только похожее название
 pub fn similar_cover(name: &str) -> Option<Vec<u8>> {
-    let key = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
-    let wanted = key(&clean_name(name));
-    covers(name).into_iter().filter(|c| { let k = key(&c.0); wanted.len() > 3 && (k.starts_with(&wanted) || (k.len() > 5 && wanted.starts_with(&k))) })
+    let wanted = key(name);
+    covers(name).into_iter().filter(|c| { let k = key(&c.0); wanted.len() > 6 && (k.contains(&wanted) || (k.len() > 6 && wanted.contains(&k))) })
         .find_map(|c| download(&c.1))
 }
 

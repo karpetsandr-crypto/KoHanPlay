@@ -5,13 +5,15 @@ import { check, Update } from "@tauri-apps/plugin-updater";
 import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Network, Puzzle, BarChart3, Minus, Square, X } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
-import { Monitor, Overlay, useGpu } from "./Monitor";
+import { Monitor, Overlay } from "./Monitor";
 import { Extra } from "./Extra";
 import { load, warnings } from "./settings";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { Optimize } from "./Optimize";
 import { Remote } from "./Remote";
-import { News } from "./News";
+import { Pc } from "./Pc";
+import { Home as HomePage } from "./Home";
+import { Bells, useGamepad } from "./Shell";
 import { Lan } from "./Lan";
 import { Library } from "./Library";
 
@@ -19,30 +21,6 @@ const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библ�
 type Page = (typeof menu)[number][0];
 
 const stored = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
-
-function LastSession() {
-  const [r, setR] = useState<[string, string] | null>(null);
-  useEffect(() => { const load = () => invoke<[string, string][]>("reports").then((v) => setR(v[0] ?? null)).catch(() => {}); load(); const i = setInterval(load, 10000); return () => clearInterval(i); }, []);
-  return <section className="panel"><h2>Последний сеанс</h2>{r ? <p><strong>{r[0]}</strong><br />{r[1]}</p> : <p>Появится после первой игры.</p>}</section>;
-}
-
-function Pc() {
-  const [v, setV] = useState<(number | null)[]>([]);
-  const gpu = useGpu();
-  const [load, setLoad] = useState<number[]>([]);
-  useEffect(() => { if (v.length) setLoad((h) => [...h.slice(-39), v[2] ?? v[0] ?? 0]); }, [v]);
-  useEffect(() => { const load = () => invoke<(number | null)[]>("stats").then(setV).catch(() => {}); load(); const i = setInterval(load, 2000); return () => clearInterval(i); }, []);
-  return (
-    <section className="panel"><h2>Ваш ПК</h2>
-      <div className="rings">{["CPU", "RAM", "GPU", "VRAM"].map((n, i) => v[i] != null && (
-        <div key={n} className={`ring r${i}`} style={{ "--v": v[i] ?? 0 } as React.CSSProperties}><span>{n}<strong>{v[i] ?? "—"}{v[i] != null && "%"}</strong></span></div>
-      ))}</div>
-      <svg className="spark" viewBox="0 0 39 100" preserveAspectRatio="none" aria-hidden="true"><polyline points={load.map((y, x) => `${x},${100 - y}`).join(" ")} /></svg>
-      {gpu && <p>{gpu}</p>}
-      <div className="facts">{v[7] != null && <p>Процессор<strong>{v[7]} °C</strong></p>}{v[4] != null && <p>Температура GPU<strong>{v[4]} °C</strong></p>}{v[5] != null && <p>Энергопотребление<strong>{v[5]} Вт</strong></p>}</div>
-    </section>
-  );
-}
 
 // интерфейс нарисован под 1280×760 и масштабируется под размер окна
 function useZoom() {
@@ -65,6 +43,7 @@ function Count() {
 }
 
 function App() {
+  useGamepad();
   const { mode, zoom, change } = useZoom();
   const [update, setUpdate] = useState<Update | null>(null);
   const [status, setStatus] = useState("Готово к работе");
@@ -114,6 +93,7 @@ function App() {
         <div className="promo"><strong>KoHanPlay</strong>Твой игровой помощник на каждый день</div>
       </nav>
       <div className="top" data-tauri-drag-region>
+        <Bells />
         <button aria-label="Свернуть" onClick={() => win.minimize()}><Minus size={16} /></button>
         <button aria-label="Развернуть" onClick={() => win.toggleMaximize()}><Square size={14} /></button>
         <button aria-label="Закрыть" onClick={() => win.close()}><X size={18} /></button>
@@ -131,7 +111,7 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.27.0</p>
+            <p>Версия 0.28.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -142,16 +122,14 @@ function App() {
         ) : page === "monitor" ? (
           <Monitor />
         ) : (
-          <Library key={page} home={page === "home"} all={() => setPage("library")} go={setPage} />
+          page === "home" ? <HomePage openGame={(id) => { localStorage.setItem("openCard", String(id)); setPage("library"); }} toLibrary={() => setPage("library")} /> : <Library key={page} home={false} all={() => setPage("library")} go={setPage} />
         )}
       </main>
       <aside hidden={page === "monitor"}>
         <Pc />
-        <LastSession />
-        <News />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.27.0</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.28.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

@@ -17,7 +17,7 @@ pub fn details(handle: AppHandle, app: State<App>, id: i64) -> R<Value> {
     let (kind, target, name, _) = row(&app, id)?;
     let dir = handle.path().app_data_dir().map_err(err)?.join("details");
     let key: String = name.chars().filter(|c| c.is_alphanumeric()).collect();
-    let file = dir.join(format!("{id}-{key}-2.json"));
+    let file = dir.join(format!("{id}-{key}-3.json"));
     if let Ok(v) = fs::read_to_string(&file).map_err(err).and_then(|t| serde_json::from_str::<Value>(&t).map_err(err)) { return Ok(v); }
     let appid = if kind == "steam" { Some(target) } else { sources::steam_id(&name).map(|i| i.to_string()) };
     let Some(appid) = appid else { return Ok(Value::Null) };
@@ -27,7 +27,7 @@ pub fn details(handle: AppHandle, app: State<App>, id: i64) -> R<Value> {
     if d.is_null() { return Ok(Value::Null); }
     let list = |k: &str, f: &str| d[k].as_array().map(|a| a.iter().take(8).map(|x| x[f].clone()).collect::<Vec<_>>()).unwrap_or_default();
     let out = json!({ "text": d["short_description"], "genres": list("genres", "description"), "date": d["release_date"]["date"],
-        "shots": list("screenshots", "path_full"), "back": d["header_image"],
+        "shots": list("screenshots", "path_full"), "back": d["header_image"], "hero": format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/library_hero.jpg"),
         "min": d["pc_requirements"]["minimum"], "rec": d["pc_requirements"]["recommended"] });
     fs::create_dir_all(&dir).map_err(err)?;
     fs::write(file, out.to_string()).map_err(err)?;

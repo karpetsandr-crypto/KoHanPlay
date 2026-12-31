@@ -73,7 +73,10 @@ fn insert(app: &App, list: Vec<sources::Found>) -> R<usize> {
 fn scan(app: State<App>) -> R<usize> {
     let mut list = sources::epic();
     list.extend(sources::gog());
-    list.extend(sources::ubisoft());
+    for g in sources::ubisoft() {
+        exec(&app, "UPDATE games SET name=?1 WHERE kind='ubisoft' AND target=?2", params![g.name, g.target])?;
+        list.push(g);
+    }
     list.extend(sources::others());
     if let Some(root) = steam::root() {
         list.extend(steam::games(&root).into_iter().map(|(id, name)| sources::Found { kind: "steam", target: id, name, dir: String::new() }));

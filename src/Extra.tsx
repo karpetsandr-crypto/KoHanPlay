@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { blocks, shown } from "./Home";
 import { load, store, names, Config } from "./settings";
 
 export function Extra({ tab }: { tab: string }) {
@@ -18,7 +19,7 @@ export function Extra({ tab }: { tab: string }) {
   };
   const report = () => act(async () => {
     const gpu = await invoke("gpu_name");
-    await navigator.clipboard.writeText(`KoHanPlay 0.27.0\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
+    await navigator.clipboard.writeText(`KoHanPlay 0.28.0\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
   }, "Скопировано. Вставьте в сообщение и допишите, что случилось.");
   return (
     <>
@@ -37,6 +38,8 @@ export function Extra({ tab }: { tab: string }) {
       <button className="act" onClick={() => act(() => invoke("allow_fps"), "Если Windows подтвердила запрос, выйдите из учётной записи и войдите снова.")}>Разрешить FPS</button>
       </>}
       {tab === "general" && <>
+      <p>Что показывать на главной</p>
+      {blocks.map(([k, n]) => <label className="check" key={k}><input type="checkbox" defaultChecked={shown(k)} onChange={(e) => localStorage.setItem(`home-${k}`, e.target.checked ? "1" : "0")} />{n}</label>)}
       <label className="check"><input type="checkbox" checked={auto} onChange={(e) => { const v = e.target.checked; act(async () => { await (v ? enable() : disable()); setAuto(v); }, "Сохранено"); }} />Запускать вместе с Windows</label>
       <button className="act" onClick={report}>Сообщить о проблеме</button>
       </>}

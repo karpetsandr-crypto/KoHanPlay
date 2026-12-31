@@ -13,7 +13,7 @@ const time = (s: number) => (s < 60 ? "ещё не играли" : s < 3600 ? `$
 const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : k === "ubisoft" ? "Ubisoft" : k === "ea" ? "EA" : k === "battlenet" ? "Battle.net" : "С диска");
 const filters = ["Все", "Steam", "Epic", "Ubisoft", "EA", "Battle.net", "С диска", "Избранное"];
 
-function Cover({ id, name, version }: { id: number; name: string; version: number }) {
+export function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => { invoke<string | null>("cover", { id }).then(setSrc).catch(() => setSrc(null)); }, [id, version]);
   return src ? <img className="cover" src={src} alt="" /> : <div className="cover letter"><b>{name.slice(0, 1)}</b><span>{name}</span></div>;
@@ -43,7 +43,7 @@ export function Library({ home, all, go }: { home: boolean; all: () => void; go:
   const [filter, setFilter] = useState("Все");
   const [sort, setSort] = useState("recent");
   const [menu, setMenu] = useState(false);
-  const [card, setCard] = useState<number | null>(null);
+  const [card, setCard] = useState<number | null>(() => { const id = Number(localStorage.getItem("openCard")); localStorage.removeItem("openCard"); return id || null; });
   const [size, setSize] = useState(() => localStorage.getItem("cover") ?? "150");
   const [selected, setSelected] = useState<number | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
