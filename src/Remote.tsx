@@ -74,10 +74,16 @@ export function Remote() {
         <p>Пока вы вне дома, ПК должен быть включён, а KoHanPlay запущен.</p>
       </section>
       <section className="panel">
-        <h2>Телефон как камера (проба)</h2>
+        <h2>Телефон как камера и микрофон (проба)</h2>
+        <div className="bar">
+          <button className="act" onClick={() => act("cam_register", "Камера добавлена. Перезапустите Discord или браузер")}>1. Добавить камеру в Windows</button>
+          <button className="primary" disabled={!camera} onClick={() => act("cam_start", "Камера включена", { url: camera })}>2. Включить</button>
+          <button className="chip" onClick={() => act("cam_stop", "Выключено")}>Выключить</button>
+          <button className="chip" onClick={() => invoke("pc_fix", { id: "open", value: "https://vb-audio.com/Cable/" })}>Для микрофона: установить VB-CABLE</button>
+        </div>
+        <p>В программах выберите камеру «DirectShow Softcam», микрофон «CABLE Output».</p>
         {camera ? <>
           <img src={camera} alt="Видео с телефона" style={{ maxWidth: "100%", borderRadius: 12 }} />
-          <div className="bar"><button className="chip" onClick={() => navigator.clipboard.writeText(camera)}>Скопировать адрес видео</button><span>В OBS: источник «Браузер» с этим адресом, затем «Виртуальная камера»</span></div>
         </> : <p>В приложении откройте «Пульт» → «Телефон как камера».</p>}
       </section>
       <section className="panel">

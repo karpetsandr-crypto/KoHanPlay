@@ -94,6 +94,10 @@ func Start(dir, network, pc string) {
 		for _, port := range []string{"47998", "47999", "48000", "48002", "48010"} {
 			udp(s, port)
 		}
+		// камера телефона доступна ПК того же аккаунта
+		if ln, err := s.Listen("tcp", ":8777"); err == nil {
+			go relay(ln, func() (net.Conn, error) { return net.Dial("tcp", "127.0.0.1:8777") })
+		}
 		set("ready")
 	}()
 }
@@ -156,4 +160,23 @@ func udp(s *tsnet.Server, port string) {
 			out.Write(buf[:n])
 		}
 	}()
+}
+
+func relay(ln net.Listener, dial func() (net.Conn, error)) {
+	for {
+		in, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			defer in.Close()
+			out, err := dial()
+			if err != nil {
+				return
+			}
+			defer out.Close()
+			go io.Copy(out, in)
+			io.Copy(in, out)
+		}()
+	}
 }

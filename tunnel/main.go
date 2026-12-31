@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -22,9 +23,34 @@ func main() {
 		os.Exit(1)
 	}
 	go forward(s)
+	go camera(s)
 	fmt.Println("READY https://" + s.CertDomains()[0])
 	target, _ := url.Parse("http://127.0.0.1:8766")
 	fmt.Println("ERROR", http.Serve(ln, httputil.NewSingleHostReverseProxy(target)))
+}
+
+// камера телефона из чужой сети: локальный порт ведёт на телефон
+func camera(s *tsnet.Server) {
+	ln, err := net.Listen("tcp", "127.0.0.1:8778")
+	if err != nil {
+		return
+	}
+	for {
+		in, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			defer in.Close()
+			out, err := s.Dial(context.Background(), "tcp", "kohan-phone:8777")
+			if err != nil {
+				return
+			}
+			defer out.Close()
+			go io.Copy(out, in)
+			io.Copy(in, out)
+		}()
+	}
 }
 
 // трансляция Sunshine для своих устройств из того же аккаунта Tailscale

@@ -95,6 +95,7 @@ pub fn allow_fps() -> R<()> {
 pub fn before_update(handle: AppHandle) {
     if let Some(w) = handle.get_webview_window("overlay") { let _ = w.hide(); }
     crate::fps::stop();
+    crate::cam::cam_stop();
     let _ = std::process::Command::new("taskkill").args(["/f", "/im", "KoHanSensors.exe"]).status();
     // помощник сети должен успеть закрыться, иначе обновление не заменит файл
     let _ = crate::lan::lan_stop(handle.clone());

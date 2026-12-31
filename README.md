@@ -29,6 +29,7 @@
 **Телефон и Android TV**
 - Пошаговое подключение по QR, несколько компьютеров.
 - Мониторинг, запуск и закрытие игр, оверлей, сон и выключение ПК.
+- Телефон как камера и микрофон ПК (проба; микрофону нужен VB-CABLE).
 - Пульт: музыка и видео, яркость мониторов, выбор устройства звука, микрофон.
 - Трансляция игр (Sunshine и клиент на базе Moonlight).
 
@@ -72,6 +73,7 @@
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (датчики видеокарты) | MPL-2.0 |
 | [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (пути сохранений, скачивается) | MIT |
 | [ViGEmBus](https://github.com/nefarius/ViGEmBus) (геймпад) | BSD-3-Clause |
+| [softcam](https://github.com/tshino/softcam) (виртуальная камера) | MIT |
 | [Tailscale](https://github.com/tailscale/tailscale) | BSD-3-Clause |
 | [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) | Apache-2.0 |
 | [Tauri](https://tauri.app) | MIT / Apache-2.0 |

@@ -328,7 +328,13 @@ public class RemoteActivity extends Activity {
 
     // открывает камеру и возвращает адрес видео для ПК
     @JavascriptInterface
-    public String webcam() {
+    public String webcam(boolean far) {
+        String key = java.util.UUID.randomUUID().toString().replace("-", "");
+        if (far) {
+            if (!com.kohan.ktunnel.Ktunnel.status().equals("ready")) { toast("Сначала нажмите «Играть из чужой сети» и дождитесь подключения"); return ""; }
+            startActivity(new Intent(this, CameraActivity.class).putExtra("key", key).putExtra("low", true));
+            return "http://127.0.0.1:8778/" + key;
+        }
         String ip = "";
         try {
             for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))
@@ -336,7 +342,6 @@ public class RemoteActivity extends Activity {
                     if (a instanceof java.net.Inet4Address && a.isSiteLocalAddress() && (ip.isEmpty() || n.getName().startsWith("wlan"))) ip = a.getHostAddress();
         } catch (java.net.SocketException ignored) { }
         if (ip.isEmpty()) { toast("Подключите телефон к Wi-Fi"); return ""; }
-        String key = java.util.UUID.randomUUID().toString().replace("-", "");
         startActivity(new Intent(this, CameraActivity.class).putExtra("key", key));
         return "http://" + ip + ":8777/" + key;
     }

@@ -19,6 +19,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
     private ServerSocket server;
     private volatile byte[] frame;
     private volatile int number;
+    private boolean low, running = true;
     private int facing = Camera.CameraInfo.CAMERA_FACING_BACK;
 
     @Override
@@ -35,8 +36,9 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         setContentView(root);
         holder = view.getHolder();
         holder.addCallback(this);
-        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.CAMERA") != 0)
-            requestPermissions(new String[] { "android.permission.CAMERA" }, 1);
+        if (android.os.Build.VERSION.SDK_INT >= 23 && (checkSelfPermission("android.permission.CAMERA") != 0 || checkSelfPermission("android.permission.RECORD_AUDIO") != 0))
+            requestPermissions(new String[] { "android.permission.CAMERA", "android.permission.RECORD_AUDIO" }, 1);
+        low = getIntent().getBooleanExtra("low", false);
         serve(getIntent().getStringExtra("key"));
     }
 
@@ -50,17 +52,31 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
             camera = Camera.open(Camera.getNumberOfCameras() > 1 ? facing : 0);
             Camera.Parameters p = camera.getParameters();
             Camera.Size best = p.getPreviewSize();
-            for (Camera.Size s : p.getSupportedPreviewSizes()) if (s.width == 1280 && s.height == 720) best = s;
+            // дома лучшее до 1080p, через интернет 640x480
+            int most = 0;
+            for (Camera.Size s : p.getSupportedPreviewSizes()) {
+                if (low ? s.width == 640 && s.height == 480 : s.width <= 1920 && s.height <= 1080 && s.width * s.height > most) {
+                    best = s;
+                    most = s.width * s.height;
+                }
+            }
             p.setPreviewSize(best.width, best.height);
             if (p.getSupportedFocusModes().contains("continuous-video")) p.setFocusMode("continuous-video");
             camera.setParameters(p);
             camera.setPreviewDisplay(holder);
             final int w = best.width, h = best.height;
-            camera.setPreviewCallback((data, c) -> {
-                ByteArrayOutputStream out = new ByteArrayOutputStream();
-                new YuvImage(data, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), 70, out);
-                frame = out.toByteArray();
-                number++;
+            final long[] last = { 0 };
+            for (int i = 0; i < 3; i++) camera.addCallbackBuffer(new byte[w * h * 3 / 2]);
+            camera.setPreviewCallbackWithBuffer((data, c) -> {
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (!low || now - last[0] >= 66) {
+                    last[0] = now;
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    new YuvImage(data, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), low ? 55 : 88, out);
+                    frame = out.toByteArray();
+                    number++;
+                }
+                c.addCallbackBuffer(data);
             });
             camera.startPreview();
         } catch (Exception e) {
@@ -70,7 +86,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
 
     private void close() {
         if (camera == null) return;
-        camera.setPreviewCallback(null);
+        camera.setPreviewCallbackWithBuffer(null);
         camera.stopPreview();
         camera.release();
         camera = null;
@@ -87,6 +103,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
                         try (Socket client = s) {
                             String line = new BufferedReader(new InputStreamReader(client.getInputStream())).readLine();
                             if (line == null || !line.startsWith("GET /" + key)) return;
+                            if (line.startsWith("GET /" + key + "/audio")) { sound(client.getOutputStream()); return; }
                             OutputStream out = client.getOutputStream();
                             out.write("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=f\r\nCache-Control: no-store\r\n\r\n".getBytes());
                             int sent = 0;
@@ -106,12 +123,33 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         }).start();
     }
 
+    // микрофон телефона: 48 кГц, моно, 16 бит
+    private void sound(OutputStream out) throws IOException {
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") != 0) return;
+        int min = android.media.AudioRecord.getMinBufferSize(48000, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        android.media.AudioRecord mic = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION, 48000,
+            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 9600));
+        try {
+            mic.startRecording();
+            out.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n".getBytes());
+            byte[] buffer = new byte[1920];
+            while (running) {
+                int n = mic.read(buffer, 0, buffer.length);
+                if (n <= 0) break;
+                out.write(buffer, 0, n);
+            }
+        } finally {
+            mic.release();
+        }
+    }
+
     @Override public void surfaceCreated(SurfaceHolder h) { open(); }
     @Override public void surfaceChanged(SurfaceHolder h, int format, int width, int height) { }
     @Override public void surfaceDestroyed(SurfaceHolder h) { close(); }
 
     @Override
     protected void onDestroy() {
+        running = false;
         close();
         try { if (server != null) server.close(); } catch (IOException ignored) { }
         super.onDestroy();

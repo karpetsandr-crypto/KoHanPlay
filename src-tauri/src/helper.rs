@@ -25,6 +25,7 @@ pub fn handle(args: &[String]) -> bool {
         ["--sunshine-setup", exe, pass] => sunshine(exe, pass),
         ["--setup", user] => setup(user),
         ["--allow-fps", user] => allow_fps(user),
+        ["--cam-register"] => register_camera(),
         _ => return false,
     }
     true
@@ -56,9 +57,21 @@ fn sunshine(exe: &str, pass: &str) {
     let _ = quiet("net", &["start", "SunshineService"]).status();
 }
 
+// камера копируется в Program Files: занятый программой файл не мешает обновлениям лаунчера
+fn register_camera() {
+    let Some(bin) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("bin"))) else { return };
+    let Ok(programs) = std::env::var("ProgramFiles") else { return };
+    let dir = Path::new(&programs).join("KoHanPlayCam");
+    let _ = std::fs::create_dir_all(&dir);
+    let dll = dir.join("softcam.dll");
+    let _ = std::fs::copy(bin.join("softcam.dll"), &dll);
+    let _ = quiet("regsvr32", &["/s", &dll.to_string_lossy()]).status();
+}
+
 // дополнительные компоненты при установке лаунчера
 fn setup(user: &str) {
     allow_fps(user);
+    register_camera();
     // убираем задачу и датчики прежних версий
     let _ = quiet("schtasks", &["/delete", "/f", "/tn", "KoHanPlaySensors"]).status();
     if let Ok(dir) = std::env::var("ProgramFiles") { let _ = std::fs::remove_dir_all(Path::new(&dir).join("KoHanPlaySensors")); }
