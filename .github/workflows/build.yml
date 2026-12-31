@@ -44,6 +44,16 @@ jobs:
           dotnet build sensors -c Release -o sensors/out
           mkdir -p src-tauri/bin
           cp sensors/out/KoHanSensors.exe* sensors/out/*.dll src-tauri/bin/
+      - uses: microsoft/setup-msbuild@v2
+      - name: Виртуальная камера
+        shell: bash
+        run: |
+          git clone -q https://github.com/tshino/softcam softcam
+          git -C softcam checkout -q 35349254167528884873e41c0b7e6b1939c74d26
+          MSYS_NO_PATHCONV=1 msbuild.exe softcam/src/softcam/softcam.vcxproj /m /p:Configuration=Release /p:Platform=x64 /p:SolutionDir="$(cygpath -w "$PWD/softcam")\\"
+          dotnet build cam -c Release -o cam/out
+          mkdir -p src-tauri/bin
+          cp "$(find softcam -name softcam.dll -path '*Release*' | head -1)" cam/out/KoHanCam.exe* src-tauri/bin/
       - run: npm install
       - name: Настройка обновлений
         shell: bash
