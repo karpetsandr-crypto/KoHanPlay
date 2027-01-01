@@ -5,10 +5,10 @@ import { News } from "./News";
 
 export function Bells() {
   const [open, setOpen] = useState(false);
-  const [fresh, setFresh] = useState(() => localStorage.getItem("seen") !== "0.28.0");
+  const [fresh, setFresh] = useState(() => localStorage.getItem("seen") !== "0.29.0");
   return (
     <>
-      <button className="bell" aria-label="Новости и обновления" aria-expanded={open} onClick={() => { setOpen(!open); setFresh(false); localStorage.setItem("seen", "0.28.0"); }}><Bell size={18} />{fresh && <i />}</button>
+      <button className="bell" aria-label="Новости и обновления" aria-expanded={open} onClick={() => { setOpen(!open); setFresh(false); localStorage.setItem("seen", "0.29.0"); }}><Bell size={18} />{fresh && <i />}</button>
       {open && <div className="bell-panel"><News /></div>}
     </>
   );

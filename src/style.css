@@ -238,3 +238,13 @@ html.ov .hud{width:max-content;min-width:200px}html.ov .hud.row{flex-wrap:nowrap
 .bell{position:relative}.bell i{position:absolute;top:6px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--magenta);box-shadow:0 0 8px var(--magenta)}
 .bell-panel{position:fixed;right:12px;top:42px;z-index:25;width:320px;max-height:70vh;overflow:auto;background:#0d0b28;border-radius:18px}
 .calm .arc,.calm .pcx-line,.calm .pcx svg{filter:none!important}
+.hero2{z-index:5}
+.player p{display:grid;gap:2px}.player b{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.player p span{font-size:13px}
+.deck-keys{display:flex;justify-content:center;gap:14px}.deck-keys button{display:grid;place-items:center;width:52px;height:44px;border:1px solid var(--line)}
+.deck label span{display:flex;gap:8px;align-items:center;font-size:13px}.deck input[type=range]{min-width:0;width:100%;padding:0}.deck select{max-width:100%}
+.sensors{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;flex:none}.chart{gap:6px;padding:14px;min-width:0}.chart.wide{grid-column:1/-1}
+.chart h2{font-size:15px}.chart strong{font-size:20px;color:var(--cyan)}.chart small{color:var(--muted)}
+.plot{position:relative;height:110px;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}.wide .plot{height:190px}
+.plot svg{width:100%;height:100%}.plot line{stroke:#ffffff12;vector-effect:non-scaling-stroke}.plot polygon{fill:#7a1ee83d}.plot polyline{fill:none;stroke:var(--cyan);stroke-width:1.6;vector-effect:non-scaling-stroke}
+.plot span{position:absolute;left:4px;font-size:10px;color:var(--muted)}.plot span:first-child{top:0}.plot span:nth-child(2){bottom:2px}
+.cores{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:80px}.cores div{display:flex;align-items:flex-end;background:#ffffff0a;border-radius:3px}.cores i{width:100%;background:linear-gradient(var(--cyan),var(--violet));border-radius:3px}

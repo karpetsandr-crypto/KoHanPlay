@@ -151,7 +151,7 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
     match cmd {
         "state" => {
             let games: Vec<Value> = crate::list(handle.state())?.into_iter().map(|g| json!({ "id": g.0, "name": g.1, "running": g.7 })).collect();
-            Ok(json!({ "stats": crate::stats(handle.clone(), handle.state())?, "games": games, "away": tunnel_info().0 }))
+            Ok(json!({ "stats": crate::stats(handle.clone(), handle.state())?, "games": games, "monitor": crate::sensors::data(&app, 180), "away": tunnel_info().0 }))
         }
         "cover" => Ok(json!({ "src": crate::cover(handle.clone(), handle.state(), id)? })),
         "play" => crate::play(handle.clone(), handle.state(), id).map(|_| json!({})),

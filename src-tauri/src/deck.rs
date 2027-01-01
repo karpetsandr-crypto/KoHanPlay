@@ -157,6 +157,29 @@ unsafe fn mic(all: Ptr, toggle: bool) -> Option<bool> {
     Some(muted != 0)
 }
 
+// громкость устройства вывода в процентах, при наличии set сначала меняется
+unsafe fn volume(all: Ptr, set: Option<u32>) -> Option<u32> {
+    let device = default_device(all, 0);
+    if device.is_null() { return None; }
+    let mut control = null_mut();
+    method::<unsafe extern "system" fn(Ptr, *const Guid, u32, Ptr, *mut Ptr) -> i32>(device, 3)(device, &IVOLUME, 23, null_mut(), &mut control);
+    release(device);
+    if control.is_null() { return None; }
+    if let Some(v) = set { method::<unsafe extern "system" fn(Ptr, f32, *const Guid) -> i32>(control, 7)(control, v.min(100) as f32 / 100.0, std::ptr::null()); }
+    let mut level = 0f32;
+    method::<unsafe extern "system" fn(Ptr, *mut f32) -> i32>(control, 9)(control, &mut level);
+    release(control);
+    Some((level * 100.0).round() as u32)
+}
+
+pub fn set_volume(value: u32) {
+    let _ = thread::spawn(move || unsafe {
+        CoInitializeEx(null_mut(), 0);
+        let all = create(&ENUMERATOR, &IENUMERATOR);
+        if !all.is_null() { volume(all, Some(value)); release(all); }
+    }).join();
+}
+
 // в отдельном потоке, чтобы COM не мешал окну программы
 pub fn audio(output: Option<String>, toggle_mic: bool) -> Value {
     thread::spawn(move || unsafe {
@@ -191,7 +214,38 @@ pub fn audio(output: Option<String>, toggle_mic: bool) -> Value {
             release(list);
         }
         let muted = mic(all, toggle_mic);
+        let level = volume(all, None);
         release(all);
-        json!({ "devices": devices, "muted": muted })
+        json!({ "devices": devices, "muted": muted, "volume": level })
     }).join().unwrap_or_else(|_| json!({}))
+}
+
+#[tauri::command(async)]
+pub fn deck_state() -> Value { json!({ "monitors": monitors(), "audio": audio(None, false) }) }
+
+#[tauri::command(async)]
+pub fn deck_do(cmd: String, key: String, value: u32) {
+    match cmd.as_str() {
+        "media" => media(&key),
+        "volume" => set_volume(value),
+        "output" => { audio(Some(key), false); }
+        "mic" => { audio(None, true); }
+        "bright" => brightness(key.parse().unwrap_or(0), value),
+        _ => {}
+    }
+}
+
+// что сейчас играет в Windows (браузер, Spotify, плееры)
+#[tauri::command(async)]
+pub fn now_playing() -> Option<Value> {
+    #[cfg(windows)]
+    return (|| {
+    use windows::Media::Control::{GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status};
+    let session = Manager::RequestAsync().ok()?.get().ok()?.GetCurrentSession().ok()?;
+    let info = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
+    let playing = session.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? == Status::Playing;
+    Some(json!({ "title": info.Title().ok()?.to_string(), "artist": info.Artist().ok()?.to_string(), "playing": playing }))
+    })();
+    #[cfg(not(windows))]
+    None
 }

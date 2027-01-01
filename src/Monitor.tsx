@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
+import { Charts } from "./Charts";
 import { load as config, names, units, warnings } from "./settings";
 
 type Stats = (number | null)[];
@@ -71,32 +72,14 @@ function Storage() {
 }
 
 export function Monitor() {
-  const history = useHistory();
   const gpu = useGpu();
-  const [peak, setPeak] = useState(0);
-  useEffect(() => { invoke<number>("peaks").then(setPeak).catch(() => {}); }, [history]);
   const [games, setGames] = useState<[number, string, string, string, boolean, number][]>([]);
   useEffect(() => { invoke<typeof games>("list").then(setGames).catch(() => {}); }, []);
   const top = games.filter((g) => g[5] >= 60).sort((a, b) => b[5] - a[5]).slice(0, 5);
   return (
     <>
       {gpu && <h2>{gpu}</h2>}
-      <p>Максимум с запуска: видеокарта {peak || "—"} °C</p>
-      <div className={`charts n${rows.filter((_, i) => history.at(-1)?.[i] != null).length}`}>
-        {rows.map(([n, u], i) => {
-          if (history.at(-1)?.[i] == null) return null;
-          const max = [5, 6, 8, 9].includes(i) ? Math.max(100, ...history.map((h) => h[i] ?? 0)) : 100;
-          const now = history.at(-1)?.[i];
-          return (
-            <section className="panel" key={n}>
-              <div className="bar head"><h2>{n}</h2><strong>{now != null ? `${now}${u}` : "нет данных"}</strong></div>
-              <svg viewBox={`0 0 ${Math.max(history.length - 1, 1)} 30`} preserveAspectRatio="none">
-                <polyline points={history.flatMap((h, x) => (h[i] == null ? [] : [`${x},${30 - (h[i]! / max) * 29}`])).join(" ")} />
-              </svg>
-            </section>
-          );
-        })}
-      </div>
+      <Charts />
       <Storage />
       <section className="panel">
         <h2>Время в играх</h2>

@@ -27,9 +27,12 @@ pub fn gpu() -> [Option<u32>; 3] {
 pub fn start(handle: AppHandle) {
     // обычный процесс без прав администратора и без драйверов
     if let Ok(r) = handle.path().resource_dir() { quiet(&r.join("bin/KoHanSensors.exe").to_string_lossy(), &[]); }
+    crate::sensors::start_ping();
+    let mut history = crate::sensors::Collector::new();
     thread::spawn(move || loop {
         thread::sleep(Duration::from_secs(1));
         let Ok(v) = crate::stats(handle.clone(), handle.state()) else { continue };
+        history.push(&v);
         if let Ok(mut p) = PEAK.lock() { *p = (*p).max(v[4].unwrap_or(0)); }
         // подсказка значка у часов и есть быстрое окошко с температурами
         let show = |t: Option<u32>| t.map_or("—".to_string(), |t| format!("{t} °C"));

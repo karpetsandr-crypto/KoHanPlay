@@ -19,7 +19,7 @@ export function Extra({ tab }: { tab: string }) {
   };
   const report = () => act(async () => {
     const gpu = await invoke("gpu_name");
-    await navigator.clipboard.writeText(`KoHanPlay 0.28.0\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
+    await navigator.clipboard.writeText(`KoHanPlay 0.30.0\nВидеокарта: ${gpu ?? "не определена"}\nСистема: ${navigator.userAgent}\nЧто случилось: `);
   }, "Скопировано. Вставьте в сообщение и допишите, что случилось.");
   return (
     <>

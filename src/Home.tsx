@@ -83,7 +83,7 @@ export function Home({ openGame, toLibrary }: { openGame: (id: number) => void; 
         <img key={girl ? "girl" : art} className={girl ? "girl" : "art"} src={girl ? "/girl.jpg" : art} alt="" />
         <p>{current ? "Продолжить играть" : "Играйте. Оптимизируйте. Наслаждайтесь."}</p>
         <h1>{current ? current[1] : <>KoHan<b>Play</b></>}</h1>
-        {current && <div className="meta"><span>В игре: {hours(current[5])}</span>{current[6] > 0 && <span>{ago(current[6])}</span>}{fit !== null && <span className={fit ? "yes" : "no"}>{fit ? "✓ ПК подходит" : "✗ ПК слабее минимума"}</span>}</div>}
+        {current && <div className="meta"><span>В игре: {hours(current[5])}</span>{current[6] > 0 && <span>запускали: {ago(current[6])}</span>}{fit !== null && <span className={fit ? "yes" : "no"}>{fit ? "✓ ПК подходит" : "✗ ПК слабее минимума"}</span>}</div>}
         {current && (
           <div className="split-button">
             <button className="primary" disabled={current[7]} onClick={() => play(current[0])}>▶ {current[7] ? "Запущена" : "Играть"}</button>
