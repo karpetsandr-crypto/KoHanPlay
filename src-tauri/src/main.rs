@@ -53,9 +53,16 @@ fn exec(app: &App, sql: &str, p: impl rusqlite::Params) -> R<usize> {
     app.db.lock().map_err(err)?.execute(sql, p).map_err(err)
 }
 
+// имена файлов вроде «Solo_Leveling» показываем без подчёркиваний
+fn clean(name: &str) -> String {
+    if name.contains(' ') || !name.contains('_') { return name.to_string(); }
+    name.split('_').filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
 #[tauri::command]
 fn add(app: State<App>, path: String) -> R<()> {
     let name = Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = clean(&name);
     exec(&app, "DELETE FROM ignored WHERE target=?1", [&path])?;
     exec(&app, "INSERT OR IGNORE INTO games(kind,target,name) VALUES('exe',?1,?2)", [&path, &name]).map(|_| ())
 }
@@ -65,7 +72,7 @@ fn insert(app: &App, list: Vec<sources::Found>) -> R<usize> {
     for g in list {
         if ["redistributable", "proton", " sdk", "steamworks"].iter().any(|x| g.name.to_lowercase().contains(x)) { continue; }
         // убранные пользователем не возвращаются при повторном поиске
-        new += exec(app, "INSERT OR IGNORE INTO games(kind,target,name,dir) SELECT ?1,?2,?3,?4 WHERE NOT EXISTS (SELECT 1 FROM ignored WHERE kind=?1 AND target=?2)", params![g.kind, g.target, g.name, g.dir])?;
+        new += exec(app, "INSERT OR IGNORE INTO games(kind,target,name,dir) SELECT ?1,?2,?3,?4 WHERE NOT EXISTS (SELECT 1 FROM ignored WHERE kind=?1 AND target=?2)", params![g.kind, g.target, clean(&g.name), g.dir])?;
     }
     Ok(new)
 }
@@ -104,7 +111,7 @@ fn preview_folder(app: State<App>, path: String) -> R<Vec<(String, String, Strin
 fn add_many(app: State<App>, list: Vec<(String, String, String)>) -> R<()> {
     for (name, target, dir) in list {
         exec(&app, "DELETE FROM ignored WHERE target=?1", [&target])?;
-        exec(&app, "INSERT OR IGNORE INTO games(kind,target,name,dir) VALUES('exe',?1,?2,?3)", [&target, &name, &dir])?;
+        exec(&app, "INSERT OR IGNORE INTO games(kind,target,name,dir) VALUES('exe',?1,?2,?3)", [&target, &clean(&name), &dir])?;
     }
     Ok(())
 }
@@ -198,9 +205,23 @@ fn set_note(app: State<App>, id: i64, note: String) -> R<()> {
 #[tauri::command]
 fn week(app: State<App>) -> R<Vec<(String, i64)>> {
     let db = app.db.lock().map_err(err)?;
-    let mut q = db.prepare("SELECT g.name, SUM(p.seconds) s FROM plays p JOIN games g ON g.id=p.game WHERE p.at > unixepoch()-604800 GROUP BY g.id ORDER BY s DESC").map_err(err)?;
+    let mut q = db.prepare("SELECT g.name, SUM(p.seconds) s FROM plays p JOIN games g ON g.id=p.game WHERE date(p.at,'unixepoch','localtime') > date('now','localtime','-7 days') GROUP BY g.id ORDER BY s DESC").map_err(err)?;
     let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
     rows.collect::<Result<_, _>>().map_err(err)
+}
+
+// секунды игры по дням за две недели, нулевой элемент это сегодня
+#[tauri::command]
+fn days(app: State<App>) -> R<Vec<i64>> {
+    let db = app.db.lock().map_err(err)?;
+    let mut q = db.prepare("SELECT CAST(julianday(date('now','localtime')) - julianday(date(at,'unixepoch','localtime')) AS INTEGER) d, SUM(seconds) FROM plays WHERE at > unixepoch()-1296000 GROUP BY d").map_err(err)?;
+    let rows = q.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).map_err(err)?;
+    let mut out = vec![0; 14];
+    for row in rows {
+        let (d, s) = row.map_err(err)?;
+        if let Some(x) = usize::try_from(d).ok().and_then(|d| out.get_mut(d)) { *x = s; }
+    }
+    Ok(out)
 }
 
 #[tauri::command]
@@ -425,6 +446,13 @@ fn main() {
             for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''", "savedir TEXT NOT NULL DEFAULT ''"] {
                 let _ = db.execute(&format!("ALTER TABLE games ADD COLUMN {col}"), []);
             }
+            // один раз чистим названия у уже добавленных игр
+            let done: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM settings WHERE key='clean_names')", [], |r| r.get(0))?;
+            if !done {
+                let old: Vec<(i64, String)> = db.prepare("SELECT id,name FROM games")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+                for (id, name) in old { db.execute("UPDATE games SET name=?2 WHERE id=?1", params![id, clean(&name)])?; }
+                db.execute("INSERT INTO settings VALUES('clean_names','1')", [])?;
+            }
             a.manage(App { sys: Mutex::new(sysinfo::System::new()), db: Mutex::new(db), running: Mutex::default() });
             let overlay = tauri::WebviewWindowBuilder::new(a, "overlay", tauri::WebviewUrl::App("index.html?overlay".into()))
                 .title("KoHanPlay overlay").inner_size(230.0, 250.0).position(16.0, 16.0)
@@ -449,7 +477,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sensors::monitor_data, sensors::monitor_show, deck::deck_state, deck::deck_do, deck::now_playing, cam::cam_start, cam::cam_stop, cam::cam_register, remote::webcam_url, card::cover_search, card::cover_pick, remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![sensors::monitor_data, sensors::monitor_show, deck::deck_state, deck::deck_do, deck::now_playing, cam::cam_start, cam::cam_stop, cam::cam_register, remote::webcam_url, card::cover_search, card::cover_pick, remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, days, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

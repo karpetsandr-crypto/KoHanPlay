@@ -112,7 +112,7 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.30.1</p>
+            <p>Версия 0.31.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -123,7 +123,7 @@ function App() {
         ) : page === "monitor" ? (
           <Monitor />
         ) : (
-          page === "home" ? <HomePage openGame={(id) => { localStorage.setItem("openCard", String(id)); setPage("library"); }} toLibrary={() => setPage("library")} /> : <Library key={page} home={false} all={() => setPage("library")} go={setPage} />
+          page === "home" ? <HomePage openGame={(id) => { localStorage.setItem("openCard", String(id)); setPage("library"); }} toLibrary={() => setPage("library")} /> : <Library key={page} go={setPage} />
         )}
       </main>
       <aside hidden={page === "monitor"}>
@@ -131,7 +131,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.30.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.31.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

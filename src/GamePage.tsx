@@ -4,6 +4,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { advise, Specs } from "./Optimize";
 import { AiMode } from "./Ai";
 import { Requirements } from "./Requirements";
+import { ConfirmButton } from "./Confirm";
 
 export type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Info = { text: string; genres: string[]; date: string; shots: string[]; back: string };
@@ -83,7 +84,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
           <button className="act" onClick={() => update({ name: title.trim() || name, args: params })}>Сохранить</button>
           <button className="chip" onClick={async () => { const c = await open({ filters: [{ name: "Картинки", extensions: ["jpg", "jpeg", "png"] }] }); if (c) update({ cover: c }); }}>Своя обложка</button>
           <button className="chip" onClick={() => { setMsg("Ищу обложки…"); invoke<[string, string][]>("cover_search", { name: title }).then((f) => { setFound(f); setMsg(f.length ? "" : "Не нашлось. Упростите название выше или выберите свой файл"); }); }}>Подобрать обложку</button>
-          <button className="chip" onClick={async () => { await invoke("remove", { id }); changed(); back(); }}>Убрать из библиотеки</button>
+          <ConfirmButton className="chip" label="Убрать из библиотеки" onConfirm={async () => { await invoke("remove", { id }); changed(); back(); }} />
         </div>
         {found && found.length > 0 && <div className="shots covers">{found.map(([n, url]) => <button key={url} title={n} onClick={() => { setFound(null); act("cover_pick", { id, url }, () => "Обложка сохранена"); }}><img src={url} alt={n} onError={(e) => (e.currentTarget.parentElement!.hidden = true)} /></button>)}</div>}
       </section>
