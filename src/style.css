@@ -248,3 +248,10 @@ html.ov .hud{width:max-content;min-width:200px}html.ov .hud.row{flex-wrap:nowrap
 .plot svg{width:100%;height:100%}.plot line{stroke:#ffffff12;vector-effect:non-scaling-stroke}.plot polygon{fill:#7a1ee83d}.plot polyline{fill:none;stroke:var(--cyan);stroke-width:1.6;vector-effect:non-scaling-stroke}
 .plot span{position:absolute;left:4px;font-size:10px;color:var(--muted)}.plot span:first-child{top:0}.plot span:nth-child(2){bottom:2px}
 .cores{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;height:80px}.cores div{display:flex;align-items:flex-end;background:#ffffff0a;border-radius:3px}.cores i{width:100%;background:linear-gradient(var(--cyan),var(--violet));border-radius:3px}
+
+/* длинные названия устройств не должны растягивать панели */
+.panel{grid-template-columns:minmax(0,1fr)}.panel>*{min-width:0}
+aside>.panel{overflow:hidden}
+.deck select{width:100%;max-width:100%;text-overflow:ellipsis}
+.deck label{min-width:0}.deck input[type=range]{width:100%;min-width:0;margin:0;box-sizing:border-box}
+.deck .chip{justify-content:center;width:100%;box-sizing:border-box}
