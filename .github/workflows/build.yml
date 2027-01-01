@@ -68,6 +68,8 @@ jobs:
           F="KoHanPlay_${V}_x64-setup.exe"
           V=$V F=$F node -e 'const fs=require("fs"),e=process.env;fs.writeFileSync("latest.json",JSON.stringify({version:e.V,platforms:{"windows-x86_64":{signature:fs.readFileSync(e.F+".sig","utf8"),url:`https://github.com/${e.REPO}/releases/download/v${e.V}/${e.F}`}}}))'
           gh release create "v$V" "$F" latest.json --repo "$REPO" --title "KoHanPlay $V" --notes "Версия $V" || gh release upload "v$V" "$F" latest.json --repo "$REPO" --clobber
+          # релиз мог первым создать шаг Android после сбоя: без этой отметки обновление не приходит
+          gh release edit "v$V" --repo "$REPO" --latest --notes "Версия $V"
 
   # Android-приложение собирается после лаунчера и кладётся в тот же релиз
   # APK основан на Moonlight for Android (GPL-3.0): https://github.com/moonlight-stream/moonlight-android, изменения в папке android
