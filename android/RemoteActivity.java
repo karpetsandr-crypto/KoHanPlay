@@ -211,7 +211,7 @@ public class RemoteActivity extends Activity {
         web.stopLoading();
         String used = triedAway || mode().equals("away") ? away : get("url");
         show("<h2>Не подключилось</h2><p>" + clean(reason) + "</p><p>Адрес: " + clean(used) + "</p>"
-            + "<p>Проверьте: KoHanPlay на ПК запущен, в разделе Remote адрес «Готово» совпадает с этим.</p>"
+            + "<p>Проверьте: KoHanPlay на ПК запущен, в разделе «Телефон и ТВ» адрес «Готово» совпадает с этим.</p>"
             + "<button onclick='Android.retry()'>Повторить</button><button class='s' onclick='Android.settings()'>Настройки</button>");
     }
 
@@ -232,7 +232,7 @@ public class RemoteActivity extends Activity {
     private void farReady() {
         menu = true;
         show("<button class='s' onclick='Android.retry()'>← Назад</button><h2>Чужая сеть готова</h2>"
-            + "<p>1. Нажмите «Открыть трансляцию»: компьютер добавится сам.<br>2. Если на нём замок, нажмите на него и введите показанный PIN в лаунчере на ПК (Remote).<br>3. Выберите Desktop.</p>"
+            + "<p>1. Нажмите «Открыть трансляцию»: компьютер добавится сам.<br>2. Если на нём замок, нажмите на него и введите показанный PIN в лаунчере на ПК («Телефон и ТВ»).<br>3. Выберите Desktop.</p>"
             + "<p>Если компьютер не появился, нажмите «+» и впишите адрес:</p><h2>127.0.0.1</h2>"
             + "<button onclick='Android.addFar()'>Открыть трансляцию</button>");
     }
@@ -382,7 +382,7 @@ public class RemoteActivity extends Activity {
             }
             show((get("url").isEmpty() ? "" : "<button class='s' onclick='Android.retry()'>← Назад</button>") + "<h2>KoHanPlay</h2><button onclick='Android.scan()'>Добавить по QR</button><button onclick='Android.find()'>Найти в моей сети</button>" + list + "<details><summary>Настроить вручную</summary><button class='s' onclick='Android.addPc()'>+ Добавить компьютер</button>"
                 + "<input id='n' value=\"" + clean(get("name")) + "\" placeholder='Название, например: Мой ПК'>"
-                + "<p>Адрес из раздела Remote. Первый раз подключайтесь по домашнему Wi-Fi.</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
+                + "<p>Адрес из раздела «Телефон и ТВ». Первый раз подключайтесь по домашнему Wi-Fi.</p><input id='u' value=\"" + home + "\" placeholder='192.168.1.10:8765'>"
                 + "<p>Адрес для чужой сети (из лаунчера, «Готово: https://…»)</p><input id='a' value=\"" + far + "\" placeholder='https://kohanplay.….ts.net'>"
                 + "<select id='m'><option value='auto'>Авто</option><option value='home'>Своя сеть</option><option value='away'>Чужая сеть</option></select>"
                 + "<button onclick='Android.apply(n.value.trim(),u.value.trim(),a.value.trim(),m.value)'>Подключиться</button><button onclick='Android.stream()'>Только трансляция</button><button onclick='Android.removePc()'>Убрать выбранный компьютер</button>"

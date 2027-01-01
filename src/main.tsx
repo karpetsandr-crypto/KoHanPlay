@@ -18,7 +18,7 @@ import { Bells, useGamepad } from "./Shell";
 import { Lan } from "./Lan";
 import { Library } from "./Library";
 
-const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Remote"], ["lan", Network, "Локальная сеть"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
+const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Телефон и ТВ"], ["lan", Network, "Локальная сеть"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
 type Page = (typeof menu)[number][0];
 
 const stored = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
@@ -112,7 +112,7 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.33.1</p>
+            <p>Версия 0.34.2</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -131,7 +131,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.33.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.34.2</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

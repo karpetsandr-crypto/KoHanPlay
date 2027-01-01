@@ -29,9 +29,17 @@ static class Program
         if (args.Length < 1) return;
         using var mutex = new Mutex(true, "KoHanCam", out bool first);
         if (!first) return;
+        // камера появляется сразу, с чёрным кадром: иначе программы не могут её открыть до первого кадра с телефона
+        camera = scCreateCamera(canvas.Width, canvas.Height, 30);
+        lock (gate) Send();
         new Thread(() => Forever(() => Sound(args[0] + "/audio"))) { IsBackground = true }.Start();
         new Thread(() => Forever(() => Video(args[0]))) { IsBackground = true }.Start();
-        while (Process.GetProcessesByName("kohanplay").Length > 0) Thread.Sleep(2000);
+        while (Process.GetProcessesByName("kohanplay").Length > 0)
+        {
+            Thread.Sleep(500);
+            // пока кадров нет, повторяем последний
+            lock (gate) if ((DateTime.UtcNow - sent).TotalSeconds > 1) Send();
+        }
     }
 
     static void Forever(Action work)
@@ -55,7 +63,17 @@ static class Program
     }
 
     static IntPtr camera;
-    static Bitmap canvas;
+    static readonly Bitmap canvas = new Bitmap(1920, 1080, PixelFormat.Format24bppRgb);
+    static readonly object gate = new object();
+    static DateTime sent;
+
+    static void Send()
+    {
+        var data = canvas.LockBits(new Rectangle(0, 0, canvas.Width, canvas.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+        scSendFrame(camera, data.Scan0);
+        canvas.UnlockBits(data);
+        sent = DateTime.UtcNow;
+    }
 
     static void Video(string url)
     {
@@ -68,16 +86,18 @@ static class Program
             var jpeg = new byte[length];
             if (!Fill(s, jpeg)) return;
             using var image = new Bitmap(new MemoryStream(jpeg));
-            if (canvas == null)
+            lock (gate)
             {
-                // размер камеры задаётся первым кадром
-                canvas = new Bitmap(image.Width / 4 * 4, image.Height / 4 * 4, PixelFormat.Format24bppRgb);
-                camera = scCreateCamera(canvas.Width, canvas.Height, 30);
+                // кадр вписывается целиком, без растягивания
+                float scale = Math.Min((float)canvas.Width / image.Width, (float)canvas.Height / image.Height);
+                int w = (int)(image.Width * scale), h = (int)(image.Height * scale);
+                using (var g = Graphics.FromImage(canvas))
+                {
+                    g.Clear(Color.Black);
+                    g.DrawImage(image, (canvas.Width - w) / 2, (canvas.Height - h) / 2, w, h);
+                }
+                Send();
             }
-            using (var g = Graphics.FromImage(canvas)) g.DrawImage(image, 0, 0, canvas.Width, canvas.Height);
-            var data = canvas.LockBits(new Rectangle(0, 0, canvas.Width, canvas.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-            scSendFrame(camera, data.Scan0);
-            canvas.UnlockBits(data);
         }
     }
 

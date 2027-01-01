@@ -25,7 +25,7 @@ pub fn handle(args: &[String]) -> bool {
         ["--sunshine-setup", exe, pass] => sunshine(exe, pass),
         ["--setup", user] => setup(user),
         ["--allow-fps", user] => allow_fps(user),
-        ["--cam-register"] => register_camera(),
+        ["--cam-register"] => register_camera(true),
         _ => return false,
     }
     true
@@ -58,20 +58,44 @@ fn sunshine(exe: &str, pass: &str) {
 }
 
 // камера копируется в Program Files: занятый программой файл не мешает обновлениям лаунчера
-fn register_camera() {
+fn register_camera(report: bool) {
     let Some(bin) = std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join("bin"))) else { return };
     let Ok(programs) = std::env::var("ProgramFiles") else { return };
     let dir = Path::new(&programs).join("KoHanPlayCam");
     let _ = std::fs::create_dir_all(&dir);
     let dll = dir.join("softcam.dll");
-    let _ = std::fs::copy(bin.join("softcam.dll"), &dll);
-    let _ = quiet("regsvr32", &["/s", &dll.to_string_lossy()]).status();
+    // занятый файл не копируется, тогда регистрируется уже лежащий
+    let copied = std::fs::copy(bin.join("softcam.dll"), &dll);
+    let problem = if !dll.is_file() {
+        Some(format!("не удалось скопировать softcam.dll: {}", copied.err().map(|e| e.to_string()).unwrap_or_default()))
+    } else {
+        match quiet("regsvr32", &["/s", &dll.to_string_lossy()]).status() {
+            Ok(s) if s.success() => None,
+            Ok(s) => Some(format!("regsvr32 вернул код {}", s.code().unwrap_or(-1))),
+            Err(e) => Some(e.to_string()),
+        }
+    };
+    if report { message(&match problem {
+        None => "Камера добавлена. Полностью закройте и откройте Discord или браузер.".to_string(),
+        Some(p) => format!("Камера не добавлена: {p}"),
+    }); }
+}
+
+fn message(text: &str) {
+    #[cfg(windows)]
+    {
+        let w = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let (text, title) = (w(text), w("KoHanPlay"));
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), 0) };
+    }
+    #[cfg(not(windows))]
+    let _ = text;
 }
 
 // дополнительные компоненты при установке лаунчера
 fn setup(user: &str) {
     allow_fps(user);
-    register_camera();
+    register_camera(false);
     // убираем задачу и датчики прежних версий
     let _ = quiet("schtasks", &["/delete", "/f", "/tn", "KoHanPlaySensors"]).status();
     if let Ok(dir) = std::env::var("ProgramFiles") { let _ = std::fs::remove_dir_all(Path::new(&dir).join("KoHanPlaySensors")); }

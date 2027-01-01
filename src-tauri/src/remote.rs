@@ -11,8 +11,10 @@ pub fn webcam_url() -> String { CAMERA.lock().map(|c| c.clone()).unwrap_or_defau
 
 static TUNNEL: Mutex<Option<std::process::Child>> = Mutex::new(None);
 static AWAY: Mutex<(String, String)> = Mutex::new((String::new(), String::new())); // адрес и сообщение
+static RUN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0); // номер запуска туннеля
 
 pub fn tunnel_stop() {
+    RUN.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     if let Ok(mut t) = TUNNEL.lock() { if let Some(mut c) = t.take() { let _ = c.kill(); } }
     if let Ok(mut a) = AWAY.lock() { *a = Default::default(); }
 }
@@ -21,6 +23,9 @@ pub fn tunnel_stop() {
 pub fn tunnel_start(handle: AppHandle) -> R<()> {
     use std::io::{BufRead, BufReader};
     tunnel_stop();
+    // при выключенном управлении наружу ничего не открываем
+    if get(&handle.state::<App>(), "remote") != "1" { return Ok(()); }
+    let run = RUN.load(std::sync::atomic::Ordering::SeqCst);
     let exe = handle.path().resource_dir().map_err(err)?.join("bin/tunnel.exe");
     let dir = handle.path().app_data_dir().map_err(err)?.join("tailscale");
     let mut cmd = Command::new(exe);
@@ -30,10 +35,18 @@ pub fn tunnel_start(handle: AppHandle) -> R<()> {
     let mut child = cmd.spawn().map_err(err)?;
     let out = child.stdout.take().ok_or("Нет вывода")?;
     *TUNNEL.lock().map_err(err)? = Some(child);
-    thread::spawn(move || for line in BufReader::new(out).lines().map_while(Result::ok) {
-        let Ok(mut a) = AWAY.lock() else { break };
-        if let Some(url) = line.strip_prefix("READY ") { *a = (url.into(), String::new()); }
-        else if line.contains("https://") || line.starts_with("ERROR") { a.1 = line; }
+    thread::spawn(move || {
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            let Ok(mut a) = AWAY.lock() else { break };
+            if let Some(url) = line.strip_prefix("READY ") { *a = (url.into(), String::new()); }
+            else if line.contains("https://") || line.starts_with("ERROR") { a.1 = line; }
+        }
+        // туннель закрылся сам: не показываем старый адрес как рабочий
+        if RUN.load(std::sync::atomic::Ordering::SeqCst) == run {
+            if let Ok(mut a) = AWAY.lock() {
+                if !a.0.is_empty() || a.1.is_empty() { *a = (String::new(), "Доступ из интернета отключился".into()); }
+            }
+        }
     });
     Ok(())
 }
