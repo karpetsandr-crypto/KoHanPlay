@@ -4,13 +4,13 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { GamePage } from "./GamePage";
 import { ConfirmButton } from "./Confirm";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Plus, Search, FolderOpen, Play, CheckSquare } from "lucide-react";
+import { Plus, Search, FolderOpen, Play, CheckSquare, MoreHorizontal } from "lucide-react";
 
 type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Found = [name: string, target: string, dir: string, likely: boolean];
 
 const source = (k: string) => (k === "steam" ? "Steam" : k === "epic" ? "Epic" : k === "ubisoft" ? "Ubisoft" : k === "ea" ? "EA" : k === "battlenet" ? "Battle.net" : "С диска");
-const filters = ["Все", "Steam", "Epic", "Ubisoft", "EA", "Battle.net", "С диска", "Избранное"];
+const sources = ["Steam", "Epic", "Ubisoft", "EA", "Battle.net", "С диска"];
 
 export function Cover({ id, name, version }: { id: number; name: string; version: number }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -21,6 +21,8 @@ export function Cover({ id, name, version }: { id: number; name: string; version
 export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
   const [games, setGames] = useState<Game[]>([]);
   const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; game: Game } | null>(null);
   const [filter, setFilter] = useState("Все");
   const [sort, setSort] = useState("recent");
   const [card, setCard] = useState<number | null>(() => { const id = Number(localStorage.getItem("openCard")); localStorage.removeItem("openCard"); return id || null; });
@@ -34,6 +36,12 @@ export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
 
   const load = async () => (await getCurrentWindow().isVisible()) && invoke<Game[]>("list").then(setGames).catch((e) => setMessage(String(e)));
   useEffect(() => { load(); const i = setInterval(load, 3000); return () => clearInterval(i); }, []);
+  useEffect(() => {
+    const close = () => { setMenu(null); setAdding(false); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    addEventListener("click", close); addEventListener("keydown", esc);
+    return () => { removeEventListener("click", close); removeEventListener("keydown", esc); };
+  }, []);
   const run = async (cmd: string, args?: Record<string, unknown>) => {
     try { setMessage(""); const r = await invoke(cmd, args); await load(); return r; }
     catch (e) { setMessage(String(e)); }
@@ -69,14 +77,25 @@ export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
   const recent = [...games].sort((a, b) => b[6] - a[6]);
   const current = games.find((g) => g[0] === selected) ?? recent[0];
   let shown = games.filter((g) => g[1].toLowerCase().includes(query.toLowerCase()));
-  if (filter !== "Все") shown = shown.filter((g) => (filter === "Избранное" ? g[4] : source(g[3]) === filter));
+  const count = (f: string) => games.filter((g) => (f === "Все" ? true : f === "Избранное" ? g[4] : source(g[3]) === f)).length;
+  const filters = ["Все", ...[...sources, "Избранное"].filter((f) => count(f) > 0)];
+  const active = filters.includes(filter) ? filter : "Все";
+  if (active !== "Все") shown = shown.filter((g) => (active === "Избранное" ? g[4] : source(g[3]) === active));
   shown = [...shown].sort((a, b) => (sort === "name" ? a[1].localeCompare(b[1]) : sort === "time" ? b[5] - a[5] : b[6] - a[6]));
   const shownCard = games.find((g) => g[0] === card);
   if (shownCard) return <GamePage go={go} key={shownCard[0]} game={shownCard} cover={<Cover id={shownCard[0]} name={shownCard[1]} version={version} />} back={() => setCard(null)} changed={() => { setVersion((v) => v + 1); load(); }} />;
 
   return (
     <>
-      <input className="search" aria-label="Поиск игр" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="bar top-bar">
+        <input className="search" aria-label="Поиск игр" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button className="primary" aria-expanded={adding} onClick={(e) => { e.stopPropagation(); setMenu(null); setAdding(!adding); }}><Plus size={16} /> Добавить</button>
+        {adding && <div className="context add-menu">
+          <button autoFocus onClick={addExe}><Plus size={16} /> Добавить игру</button>
+          <button onClick={scan}><Search size={16} /> Найти в лаунчерах</button>
+          <button onClick={scanFolder}><FolderOpen size={16} /> Папка с играми</button>
+        </div>}
+      </div>
       {message && <p role="status">{message}</p>}
       {found && (
         <section className="panel">
@@ -87,7 +106,7 @@ export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
         </section>
       )}
         <div className="bar">
-          {filters.map((f) => <button key={f} className="chip" aria-pressed={f === filter} onClick={() => setFilter(f)}>{f}</button>)}
+          {filters.map((f) => <button key={f} className="chip" aria-pressed={f === active} onClick={() => setFilter(f)}>{f} {count(f)}</button>)}
           <select aria-label="Сортировка" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recent">Сначала недавние</option><option value="name">По названию</option><option value="time">По времени в игре</option></select>
           <label className="size">Размер<input type="range" min={110} max={300} value={size} onChange={(e) => { setSize(e.target.value); localStorage.setItem("cover", e.target.value); }} /></label>
           <button className="chip" onClick={() => setMarked(marked ? null : [])}><CheckSquare size={16} /> {marked ? "Отмена" : "Выбрать"}</button>
@@ -99,22 +118,27 @@ export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
           {games.length === 0 && <p>Добавьте игру или найдите установленные.</p>}
           <div className="grid">
             {shown.map((g) => (
-              <article key={g[0]} className={marked?.includes(g[0]) || (!marked && g[0] === current?.[0]) ? "on" : ""}>
+              <article key={g[0]} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, game: g }); }} className={marked?.includes(g[0]) || (!marked && g[0] === current?.[0]) ? "on" : ""}>
                 <button className="tile" title={g[1]} onClick={() => (marked ? setMarked(marked.includes(g[0]) ? marked.filter((x) => x !== g[0]) : [...marked, g[0]]) : setCard(g[0]))}>
                   <Cover id={g[0]} name={g[1]} version={version} />
                 </button>
                 {!marked && <button className="go" aria-label={`Играть: ${g[1]}`} disabled={g[7]} onClick={() => play(g[0])}><Play size={16} /></button>}
+                {!marked && <button className="more" aria-label={`Меню: ${g[1]}`} onClick={(e) => { e.stopPropagation(); setAdding(false); const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, game: g }); }}><MoreHorizontal size={16} /></button>}
                 <h3>{g[1]}</h3>
+                <small className="info">{g[4] ? "★ " : ""}{source(g[3])}{g[5] >= 60 ? ` · ${g[5] < 3600 ? `${Math.floor(g[5] / 60)} мин` : `${(g[5] / 3600).toFixed(1)} ч`}` : ""}</small>
               </article>
             ))}
           </div>
         </section>
       </div>
-      <div className="quick">
-          <button onClick={addExe}><Plus />Добавить игру</button>
-          <button onClick={scan}><Search />Найти в лаунчерах</button>
-          <button onClick={scanFolder}><FolderOpen />Папка с играми</button>
+            {menu && (
+        <div className="context" style={{ left: Math.min(menu.x, innerWidth - 220), top: Math.min(menu.y, innerHeight - 200) }}>
+          <button autoFocus disabled={menu.game[7]} onClick={() => play(menu.game[0])}>Играть</button>
+          <button onClick={() => run("save", { id: menu.game[0], name: menu.game[1], args: menu.game[2], fav: !menu.game[4], admin: menu.game[8], cover: null })}>{menu.game[4] ? "Убрать из избранного" : "В избранное"}</button>
+          <button onClick={() => run("open_folder", { id: menu.game[0] })}>Папка игры</button>
+          <ConfirmButton key={menu.game[0]} label="Убрать из библиотеки" onConfirm={() => { run("remove", { id: menu.game[0] }); setMenu(null); }} />
         </div>
+      )}
     </>
   );
 }

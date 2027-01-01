@@ -267,3 +267,6 @@ article:hover .more,article .more:focus-visible{opacity:1}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .facts>div{display:grid;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#ffffff08}
 .facts small{color:var(--muted)}.facts b{font-size:19px}
+.top-bar{position:relative;z-index:20}.top-bar .search{flex:1}
+.add-menu{position:absolute;left:0;top:calc(100% + 4px)}
+article .info{display:block;color:var(--muted);font-size:12px}

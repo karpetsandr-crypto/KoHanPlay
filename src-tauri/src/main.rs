@@ -242,7 +242,7 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
     }
     if !app.running.lock().map_err(err)?.insert(id) { return Err("Игра уже запущена".into()); }
 
-    let boost = pc::load_boost(&app);
+    let (overlay, boost) = card::launch_profile(&app, id);
     let closed = pc::close(&boost);
     let started: R<()> = (|| {
         let mut cmd = match kind.as_str() {
@@ -290,6 +290,9 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
     // игра сразу становится «последней», не дожидаясь выхода из неё
     exec(&app, "UPDATE games SET last=unixepoch() WHERE id=?1", [id])?;
 
+    // оверлей из профиля игры; прячем после выхода, только если включили сами
+    let shown = overlay && handle.get_webview_window("overlay").is_some_and(|w| !w.is_visible().unwrap_or(false) && w.show().is_ok());
+
     thread::spawn(move || {
         let running = || if kind == "steam" { steam::running(&target) } else { alive(&dir) };
         let wait = Instant::now();
@@ -328,7 +331,9 @@ fn play(handle: AppHandle, app: State<App>, id: i64) -> R<()> {
                 let _ = exec(&app, "INSERT INTO sessions VALUES(?1,unixepoch(),?2,?3)", params![id, (sum[2] / count[2]) as i64, low]);
             }
             let _ = exec(&app, "UPDATE games SET report=?2 WHERE id=?1", params![id, report]);
+            card::backup(&handle, &app, id);
         }
+        if shown { if let Some(w) = handle.get_webview_window("overlay") { let _ = w.hide(); } }
         if let Ok(mut r) = app.running.lock() { r.remove(&id); };
         for path in closed { let _ = Command::new(path).spawn(); }
     });
@@ -409,6 +414,18 @@ fn stop_game(app: &App, id: i64) -> R<()> {
     Ok(())
 }
 
+#[tauri::command(async)]
+fn stop(app: State<App>, id: i64) -> R<()> { stop_game(&app, id) }
+
+// последние сеансы игры: когда, сколько секунд, средний и минимальный FPS
+#[tauri::command]
+fn history(app: State<App>, id: i64) -> R<Vec<(i64, i64, Option<i64>, Option<i64>)>> {
+    let db = app.db.lock().map_err(err)?;
+    let mut q = db.prepare("SELECT p.at,p.seconds,s.avg,s.low FROM plays p LEFT JOIN sessions s ON s.game=p.game AND abs(s.at-p.at)<=2 WHERE p.game=?1 ORDER BY p.at DESC LIMIT 10").map_err(err)?;
+    let rows = q.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(err)?;
+    rows.collect::<Result<_, _>>().map_err(err)
+}
+
 fn main() {
     if helper::handle(&std::env::args().collect::<Vec<_>>()) { return; }
     tauri::Builder::default()
@@ -443,7 +460,7 @@ fn main() {
                 CREATE TABLE IF NOT EXISTS plays(game INTEGER, at INTEGER, seconds INTEGER);
                 CREATE TABLE IF NOT EXISTS sessions(game INTEGER, at INTEGER, avg INTEGER, low INTEGER)")?;
             db.execute_batch("CREATE TABLE IF NOT EXISTS ignored(kind TEXT, target TEXT, UNIQUE(kind,target))")?;
-            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''", "savedir TEXT NOT NULL DEFAULT ''"] {
+            for col in ["dir TEXT NOT NULL DEFAULT ''", "admin INTEGER NOT NULL DEFAULT 0", "report TEXT NOT NULL DEFAULT ''", "note TEXT NOT NULL DEFAULT ''", "savedir TEXT NOT NULL DEFAULT ''", "autosave INTEGER NOT NULL DEFAULT 1", "overlay INTEGER NOT NULL DEFAULT 0", "boost TEXT NOT NULL DEFAULT ''"] {
                 let _ = db.execute(&format!("ALTER TABLE games ADD COLUMN {col}"), []);
             }
             // один раз чистим названия у уже добавленных игр
@@ -477,7 +494,7 @@ fn main() {
             play_from_args(a.handle(), &std::env::args().collect::<Vec<_>>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![sensors::monitor_data, sensors::monitor_show, deck::deck_state, deck::deck_do, deck::now_playing, cam::cam_start, cam::cam_stop, cam::cam_register, remote::webcam_url, card::cover_search, card::cover_pick, remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, days, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
+        .invoke_handler(tauri::generate_handler![sensors::monitor_data, sensors::monitor_show, deck::deck_state, deck::deck_do, deck::now_playing, cam::cam_start, cam::cam_stop, cam::cam_register, remote::webcam_url, card::cover_search, card::cover_pick, remote::sunshine_status, remote::sunshine_service, ai::ai_has_key, ai::ai_set_key, ai::ai_ask, ai::ai_window, tune::driver, tune::cs2_apply, tune::cs2_restore, week, temps::peaks, card::details, card::open_folder, card::save_places, card::set_save_dir, card::saves_export, card::saves_import, lan::lan_start, lan::lan_stop, lan::lan_peers, remote::gamepad_install, remote::pc_name, remote::remote_pair_away, remote::tunnel_start, remote::tunnel_stop_cmd, remote::tunnel_info, remote::remote_info, remote::remote_enable, remote::sunshine_install, remote::sunshine_setup, remote::sunshine_pin, remote::sunshine_games, pc::specs, pc::pc_check, pc::pc_fix, pc::apps, pc::get_boost, pc::set_boost, sessions, set_note, reports, days, stop, history, card::save_copies, card::save_restore, card::profile, card::set_profile, extra::disks, extra::sizes, extra::export, extra::import, extra::overlay_config, extra::overlay_place, extra::allow_fps, extra::before_update, gpu_name, toggle_overlay, preview_folder, add_many, stats, list, add, scan, save, remove, cover, play])
         .run(tauri::generate_context!())
         .expect("не удалось запустить KoHanPlay");
 }

@@ -1,5 +1,5 @@
 // страница игры: описание из Steam, папка и сохранения
-use crate::{err, exec, game_dir, sources, steam, App, R};
+use crate::{err, exec, game_dir, pc, sources, steam, App, R};
 use std::{fs, io::{Read, Write}, path::{Path, PathBuf}};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
@@ -191,14 +191,7 @@ pub fn saves_export(handle: AppHandle, app: State<App>, id: i64, path: String) -
 pub fn saves_import(handle: AppHandle, app: State<App>, id: i64, path: String) -> R<usize> {
     let (game, manual, places) = locate(&handle, &app, id)?;
     // копия текущих сохранений перед заменой
-    let mut current = Vec::new();
-    for p in &places { walk(p, &mut current); }
-    if !current.is_empty() {
-        let dir = handle.path().app_data_dir().map_err(err)?.join("save-backups");
-        fs::create_dir_all(&dir).map_err(err)?;
-        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_secs();
-        pack(&game, &manual, &places, &dir.join(format!("{id}-{time}.zip"))).map_err(|e| format!("Импорт отменён, не удалось сделать копию: {e}"))?;
-    }
+    keep_copy(&handle, &app, id, &game, &manual, &places).map_err(|e| format!("Импорт отменён, не удалось сделать копию: {e}"))?;
     let roots = roots(&game);
     let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(err)?).map_err(err)?;
     let mut count = 0;
@@ -234,4 +227,73 @@ pub fn cover_pick(handle: AppHandle, app: State<App>, id: i64, url: String) -> R
     let file = dir.join(format!("{id}-picked.jpg"));
     fs::write(&file, bytes).map_err(err)?;
     exec(&app, "UPDATE games SET cover=?2 WHERE id=?1", rusqlite::params![id, file.to_string_lossy()]).map(|_| ())
+}
+
+// копии привязаны к самой игре, а не к номеру: номер после удаления может достаться другой
+fn copies_dir(handle: &AppHandle, app: &App, id: i64) -> R<PathBuf> {
+    let (kind, target): (String, String) = app.db.lock().map_err(err)?.query_row("SELECT kind,target FROM games WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).map_err(err)?;
+    let key = format!("{kind}|{target}").bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+    Ok(handle.path().app_data_dir().map_err(err)?.join("save-backups").join(format!("{key:016x}")))
+}
+
+fn copies(dir: &Path) -> Vec<u64> {
+    let mut out: Vec<u64> = fs::read_dir(dir).into_iter().flatten().flatten()
+        .filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".zip")?.parse().ok()).collect();
+    out.sort_unstable_by(|a, b| b.cmp(a));
+    out
+}
+
+fn keep_copy(handle: &AppHandle, app: &App, id: i64, game: &str, manual: &str, places: &[PathBuf]) -> R<()> {
+    let mut current = Vec::new();
+    for p in places { walk(p, &mut current); }
+    if current.is_empty() { return Ok(()); }
+    let dir = copies_dir(handle, app, id)?;
+    fs::create_dir_all(&dir).map_err(err)?;
+    let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(err)?.as_secs();
+    pack(game, manual, places, &dir.join(format!("{time}.zip")))?;
+    Ok(())
+}
+
+// копия после выхода из игры, остаются пять последних
+pub fn backup(handle: &AppHandle, app: &App, id: i64) {
+    let on = app.db.lock().ok().and_then(|db| db.query_row("SELECT autosave FROM games WHERE id=?1", [id], |r| r.get::<_, bool>(0)).ok());
+    if on != Some(true) { return; }
+    let Ok((game, manual, places)) = locate(handle, app, id) else { return };
+    if keep_copy(handle, app, id, &game, &manual, &places).is_err() { return; }
+    let Ok(dir) = copies_dir(handle, app, id) else { return };
+    for old in copies(&dir).into_iter().skip(5) { let _ = fs::remove_file(dir.join(format!("{old}.zip"))); }
+}
+
+#[tauri::command]
+pub fn save_copies(handle: AppHandle, app: State<App>, id: i64) -> R<Vec<u64>> {
+    Ok(copies(&copies_dir(&handle, &app, id)?))
+}
+
+#[tauri::command(async)]
+pub fn save_restore(handle: AppHandle, app: State<App>, id: i64, time: u64) -> R<usize> {
+    let path = copies_dir(&handle, &app, id)?.join(format!("{time}.zip")).to_string_lossy().into_owned();
+    saves_import(handle, app, id, path)
+}
+
+// профиль запуска: автокопия, оверлей, игровой режим ("" общий, "off" выключен, иначе свой список)
+#[tauri::command]
+pub fn profile(app: State<App>, id: i64) -> R<(bool, bool, String)> {
+    app.db.lock().map_err(err)?.query_row("SELECT autosave,overlay,boost FROM games WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).map_err(err)
+}
+
+#[tauri::command]
+pub fn set_profile(app: State<App>, id: i64, autosave: bool, overlay: bool, boost: String) -> R<()> {
+    exec(&app, "UPDATE games SET autosave=?2,overlay=?3,boost=?4 WHERE id=?1", rusqlite::params![id, autosave, overlay, boost]).map(|_| ())
+}
+
+pub fn launch_profile(app: &App, id: i64) -> (bool, pc::Boost) {
+    let (overlay, boost) = app.db.lock().ok()
+        .and_then(|db| db.query_row("SELECT overlay,boost FROM games WHERE id=?1", [id], |r| Ok((r.get::<_, bool>(0)?, r.get::<_, String>(1)?))).ok())
+        .unwrap_or_default();
+    let boost = match boost.as_str() {
+        "" => pc::load_boost(app),
+        "off" => pc::Boost::default(),
+        own => serde_json::from_str(own).unwrap_or_default(),
+    };
+    (overlay, boost)
 }

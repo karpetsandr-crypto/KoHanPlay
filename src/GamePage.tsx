@@ -5,6 +5,7 @@ import { advise, Specs } from "./Optimize";
 import { AiMode } from "./Ai";
 import { Requirements } from "./Requirements";
 import { ConfirmButton } from "./Confirm";
+import { History, Profile } from "./Profile";
 
 export type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Info = { text: string; genres: string[]; date: string; shots: string[]; back: string };
@@ -20,6 +21,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
   const [places, setPlaces] = useState<string[] | null>(null);
   const [big, setBig] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
+  const [copies, setCopies] = useState<number[]>([]);
   const [found, setFound] = useState<[string, string][] | null>(null);
   useEffect(() => {
     setInfo(null);
@@ -27,6 +29,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
     invoke<[string]>("sessions", { id }).then((r) => setNote(r[0]));
     Promise.all([invoke<Specs>("specs"), invoke<string | null>("gpu_name")]).then(([s, g]) => { setPc([s, g ?? ""]); setTips(advise(name, g ?? "", s, "60")); }).catch(() => {});
   }, [id, name]);
+  useEffect(() => { invoke<number[]>("save_copies", { id }).then(setCopies).catch(() => {}); }, [id, running, msg]);
   const act = async (cmd: string, a: Record<string, unknown>, ok: (r: unknown) => string) => {
     try { setMsg("Выполняю…"); const r = await invoke(cmd, a); setMsg(ok(r)); changed(); } catch (e) { setMsg(String(e)); }
   };
@@ -55,6 +58,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
           <p>В игре: {seconds < 60 ? "ещё не играли" : `${(seconds / 3600).toFixed(1)} ч`}</p>
           <div className="bar">
             <button className="primary" disabled={running} onClick={() => act("play", { id }, () => "")}>▶ {running ? "Запущена" : "Играть"}</button>
+            {running && <ConfirmButton className="chip" label="Закрыть игру" onConfirm={() => act("stop", { id }, () => "Игра закрыта")} />}
             <button className="chip" aria-pressed={fav} onClick={() => update({ fav: !fav })}>★ Избранное</button>
             <button className="chip" onClick={() => act("open_folder", { id }, () => "")}>Папка игры</button>
           </div>
@@ -73,12 +77,16 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
           <button className="chip" onClick={pickDir}>Указать папку</button>
           <button className="chip" onClick={() => { invoke("set_save_dir", { id, path: "" }); setPlaces(null); }}>Искать автоматически</button>
         </div>
+        {copies.length > 0 && <p>Копии (нажмите дважды, чтобы восстановить):</p>}
+        <div className="bar">{copies.slice(0, 5).map((t) => running ? null : <ConfirmButton key={t} className="chip" label={new Date(t * 1000).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} onConfirm={() => act("save_restore", { id, time: t }, (n) => `Восстановлено файлов: ${n}`)} />)}</div>
         {places && (places.length ? places.map((p) => <p key={p}>{p}</p>) : <p>Не найдены. Укажите папку вручную.</p>)}
       </section>
+      <Profile id={id} />
+      <History id={id} running={running} />
       <section className="panel">
         <h2>Настройки</h2>
         <label>Название<input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-        <label>Параметры запуска<input value={params} onChange={(e) => setParams(e.target.value)} /></label>
+        {args && <label>Параметры запуска (очистите поле, чтобы убрать)<input value={params} onChange={(e) => setParams(e.target.value)} /></label>}
         <label className="check"><input type="checkbox" checked={admin} onChange={(e) => update({ admin: e.target.checked })} />Запускать от администратора</label>
         <div className="bar">
           <button className="act" onClick={() => update({ name: title.trim() || name, args: params })}>Сохранить</button>
