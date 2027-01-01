@@ -46,7 +46,7 @@ fn set_hz(_hz: u32) -> R<()> {
 }
 
 #[derive(serde::Serialize)]
-pub struct Specs { vram: u64, ram: u64, width: u32, height: u32, hz: u32 }
+pub struct Specs { vram: u64, ram: u64, width: u32, height: u32, hz: u32, cpu: String }
 
 #[tauri::command(async)]
 pub fn specs() -> Specs {
@@ -54,9 +54,11 @@ pub fn specs() -> Specs {
         .or_else(|| crate::gpu::adapter().map(|a| a.1)).unwrap_or(0);
     let mut s = sysinfo::System::new();
     s.refresh_memory();
+    s.refresh_cpu_all();
+    let cpu = s.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default();
     let (width, height, hz, _) = display().unwrap_or((1920, 1080, 60, 60));
     let gb = |b: u64| (b as f64 / 1073741824.0).round() as u64;
-    Specs { vram: gb(vram), ram: gb(s.total_memory()), width, height, hz }
+    Specs { vram: gb(vram), ram: gb(s.total_memory()), width, height, hz, cpu }
 }
 
 #[derive(serde::Serialize)]

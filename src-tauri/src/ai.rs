@@ -39,18 +39,20 @@ pub fn ai_ask(app: State<App>, chat: Vec<(bool, String)>) -> R<String> {
     let key = key(&app);
     if key.is_empty() { return Err("Сначала вставьте ключ".into()); }
     let contents: Vec<Value> = chat.iter().map(|(model, text)| json!({ "role": if *model { "model" } else { "user" }, "parts": [{ "text": text }] })).collect();
-    let body = json!({ "contents": contents }).to_string();
-    // если основная модель занята, недоступна или исчерпан её лимит, пробуем облегчённую
+    // первая попытка с поиском Google; без него, если ключу поиск недоступен. Дальше запасные модели
     let mut failure = String::new();
     let mut text = None;
-    for model in ["gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-flash-latest"] {
+    for (model, search) in [("gemini-flash-lite-latest", true), ("gemini-flash-lite-latest", false), ("gemini-flash-lite-latest", false), ("gemini-flash-latest", false)] {
+        let mut request = json!({ "contents": contents });
+        if search { request["tools"] = json!([{ "google_search": {} }]); }
+        let body = request.to_string();
         let url = format!("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
         match ureq::post(&url).set("x-goog-api-key", &key).set("Content-Type", "application/json")
             .timeout(std::time::Duration::from_secs(30)).send_string(&body) {
             Ok(r) => { text = Some(r.into_string().map_err(err)?); break; }
             Err(ureq::Error::Status(code, r)) => {
                 failure = explain(code, &r.into_string().unwrap_or_default());
-                if !matches!(code, 404 | 429 | 500 | 503) { break; }
+                if !search && !matches!(code, 404 | 429 | 500 | 503) { break; }
             }
             Err(e) => { failure = format!("Нет связи с Google. Проверьте интернет, VPN и антивирус.\n{e}"); }
         }

@@ -16,7 +16,7 @@ function Rich({ text }: { text: string }) {
   })}</>;
 }
 
-export function AiMode({ game, specs, gpu, fps, goal = "60" }: { game: string; specs: Specs; gpu: string; fps?: number; goal?: string }) {
+export function AiMode({ id, game, specs, gpu, fps, goal = "60" }: { id: number; game: string; specs: Specs; gpu: string; fps?: number; goal?: string }) {
   const [on, setOn] = useState(() => localStorage.getItem("ai") === "1");
   const [hasKey, setHasKey] = useState(false);
   const [key, setKey] = useState("");
@@ -34,12 +34,23 @@ export function AiMode({ game, specs, gpu, fps, goal = "60" }: { game: string; s
   }, [busy]);
   useEffect(() => { invoke<boolean>("ai_has_key").then(setHasKey); }, []);
   useEffect(() => { setChat([]); }, [game]);
+  // требования из Steam, чтобы ИИ не выдумывал их по памяти
+  const [need, setNeed] = useState("");
+  useEffect(() => {
+    let live = true;
+    setNeed("");
+    invoke<{ min?: string; rec?: string } | null>("details", { id }).then((d) => {
+      const clean = (h?: string) => (h ?? "").replace(/<br\s*\/?>|<\/li>/g, "; ").replace(/<[^>]*>/g, "").trim();
+      if (live && d) setNeed([d.min && `Минимальные требования: ${clean(d.min)}`, d.rec && `Рекомендуемые: ${clean(d.rec)}`].filter(Boolean).join(" "));
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [id]);
   const aim = goal === "beauty" ? "лучшая картинка при 60 FPS" : `${goal} FPS`;
-  const rules = "Отвечай по-русски, кратко, по пунктам. Если не уверен, так и скажи.";
-  const pc = `Мой ПК: ${gpu || "видеокарта неизвестна"}, ${specs.vram} ГБ VRAM, ${specs.ram} ГБ RAM, монитор ${specs.width}x${specs.height} ${specs.hz} Гц. Цель: ${aim}.${fps ? ` Сейчас в среднем ${fps} FPS.` : ""}`;
+  const rules = `Сегодня ${new Date().toLocaleDateString("ru-RU")}. Твои знания могут быть устаревшими: не утверждай, что игра не вышла, по памяти. Отвечай по-русски, кратко, по пунктам. Если не уверен, так и скажи.`;
+  const pc = `Мой ПК: ${specs.cpu || "процессор неизвестен"}, ${gpu || "видеокарта неизвестна"}, ${specs.vram} ГБ VRAM, ${specs.ram} ГБ RAM, монитор ${specs.width}x${specs.height} ${specs.hz} Гц. Цель: ${aim}.${fps ? ` Сейчас в среднем ${fps} FPS.` : ""}`;
   const quick = [`Подбери настройки графики под ${aim}`, `Не хватает FPS до цели (${aim}), что делать?`, "Игра вылетает или тормозит", walk];
   // железо нужно только техническим вопросам
-  const full = (text: string) => (text === walk ? `Игра: ${game}. ${rules}\n\n${text}` : `Игра: ${game}. ${pc} ${rules}\n\n${text}`);
+  const full = (text: string) => (text === walk ? `Игра: ${game}. ${rules}\n\n${text}` : `Игра: ${game}. ${pc} ${need} ${rules}\n\n${text}`);
   const ask = async (text: string) => {
     if (!text.trim() || busy) return;
     if (!hasKey) {

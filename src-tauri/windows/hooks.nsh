@@ -9,3 +9,14 @@
   WriteRegStr HKCU "Software\KoHanPlay" "Components" "1"
   kp_done:
 !macroend
+
+; помощники из bin держат свои файлы и мешают обновлению
+!macro NSIS_HOOK_PREINSTALL
+  nsExec::Exec 'taskkill /F /IM PresentMon.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM KoHanSensors.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM KoHanCam.exe'
+  Pop $0
+  Sleep 1000
+!macroend

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { score, scores } from "./gpu";
+import { cpuScores } from "./cpu";
 import type { Specs } from "./Optimize";
 
 type Row = { name: string; need: string; mine: string; ok: boolean | null };
@@ -26,7 +27,9 @@ export function rows(html: string, specs: Specs, gpu: string): Row[] {
     } else if (/ос|операционная|os/.test(key) && /windows/i.test(need)) {
       out.push({ name: "Система", need, mine: "Windows 10/11", ok: /7|8|10|11/.test(need) ? true : null });
     } else if (/процессор|processor/.test(key)) {
-      out.push({ name: "Процессор", need, mine: "сравните сами", ok: null });
+      const wanted = cpuScores(need), mine = cpuScores(specs.cpu)[0];
+      const ok = wanted.length && mine !== undefined ? mine >= Math.min(...wanted) : null;
+      out.push({ name: "Процессор", need, mine: `${specs.cpu || "не определён"}${ok === null ? ", сравните сами" : ""}`, ok });
     }
   }
   return out;
