@@ -180,6 +180,21 @@ fn api(handle: &AppHandle, q: Value, internet: bool) -> R<Value> {
             let ok = url.strip_prefix("http://").and_then(|u| u.split(':').next()).and_then(|h| h.parse::<IpAddr>().ok()).is_some_and(local);
             if !ok { return Err("Неверный адрес камеры".into()); }
             *CAMERA.lock().map_err(err)? = url.to_string();
+            // камера на ПК включается сама
+            let (h, address) = (handle.clone(), url.to_string());
+            thread::spawn(move || { let _ = crate::cam::cam_start(h, address); });
+            Ok(json!({}))
+        }
+        // PIN трансляции приходит с телефона сам; Sunshine ждёт его не сразу, поэтому пробуем несколько раз
+        "pin" => {
+            if get(&app, "sunshine").is_empty() { return Err("На ПК в разделе «Телефон и ТВ» настройте игру на телефоне".into()); }
+            let pin = q["pin"].as_str().unwrap_or("").to_string();
+            if pin.len() != 4 || !pin.bytes().all(|b| b.is_ascii_digit()) { return Err("Неверный PIN".into()); }
+            let h = handle.clone();
+            thread::spawn(move || for _ in 0..20 {
+                thread::sleep(Duration::from_secs(1));
+                if sunshine_pin(h.state(), pin.clone()).is_ok() { break; }
+            });
             Ok(json!({}))
         }
         "overlay" => { crate::toggle_overlay(handle.clone()); Ok(json!({})) }
@@ -199,6 +214,13 @@ pub fn remote_info(app: State<App>) -> R<(bool, String, u32)> {
     let mut p = PAIR.lock().map_err(err)?;
     if p.0 == 0 { p.0 = new_code(); }
     Ok((get(&app, "remote") == "1", format!("http://{ip}:8765"), p.0))
+}
+
+// что уже настроено: телефон привязан, трансляция настроена, камера добавлена в Windows
+#[tauri::command]
+pub fn remote_status(app: State<App>) -> (bool, bool, bool) {
+    let camera = std::env::var("ProgramFiles").is_ok_and(|d| std::path::Path::new(&d).join("KoHanPlayCam").join("softcam.dll").is_file());
+    (!get(&app, "token").is_empty(), !get(&app, "sunshine").is_empty(), camera)
 }
 
 // выключение сбрасывает привязку всех телефонов

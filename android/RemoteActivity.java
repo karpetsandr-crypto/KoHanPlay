@@ -13,6 +13,7 @@ public class RemoteActivity extends Activity {
     private final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newFixedThreadPool(4);
     private volatile String good = "";
     private long checked;
+    private static volatile RemoteActivity live;
     private boolean resumed;
     private Runnable pending;
     private int tunnelRun;
@@ -20,6 +21,7 @@ public class RemoteActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        live = this;
         prefs = getPreferences(MODE_PRIVATE);
         web = new WebView(this);
         web.setBackgroundColor(0xff080818);
@@ -141,6 +143,26 @@ public class RemoteActivity extends Activity {
         try (java.util.Scanner in = new java.util.Scanner(c.getInputStream(), "UTF-8")) {
             return in.useDelimiter("\\A").hasNext() ? in.next() : "";
         }
+    }
+
+    // экран трансляции отдаёт сюда PIN, чтобы не вводить его на ПК руками
+    static void sendPin(String pin) {
+        RemoteActivity a = live;
+        if (a != null) a.forward(pin);
+    }
+
+    private void forward(final String pin) {
+        final String home = get("url"), away = get("away"), token = get("token");
+        if (token.isEmpty()) return;
+        net.execute(() -> {
+            try {
+                String base = base(home, away);
+                if (base == null) return;
+                String text = post(base + "/api", new org.json.JSONObject().put("cmd", "pin").put("token", token).put("pin", pin).toString());
+                String error = new org.json.JSONObject(text).optString("error");
+                toast(error.isEmpty() ? "PIN передан на ПК, подождите несколько секунд" : error);
+            } catch (Exception ignored) { }
+        });
     }
 
     // код из QR, страница забирает его один раз

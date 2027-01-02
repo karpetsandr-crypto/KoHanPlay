@@ -20,8 +20,8 @@ button:disabled{opacity:.45}#card{position:fixed;inset:0;overflow:auto;padding:1
 <section id="t1" class="col" hidden>
 <div class="keys"><button onclick="media('prev')">⏮</button><button class="p" onclick="media('play')">⏯</button><button onclick="media('next')">⏭</button><button onclick="media('down')">🔉</button><button onclick="media('mute')">🔇</button><button onclick="media('up')">🔊</button></div>
 <button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div>
-<button class="app" onclick="cam()">📷 Телефон как камера и микрофон</button><p class="hint app">Потом на ПК нажмите «2. Включить» в разделе «Телефон и ТВ». Не закрывайте экран камеры.</p>
-<button class="app" onclick="stream()">Открыть трансляцию</button><button class="app" onclick="app.addFar()">Добавить ПК в трансляцию</button>
+<button class="app" onclick="cam()">📷 Телефон как камера и микрофон</button><p class="hint app">Камера на ПК включится сама. Не закрывайте экран камеры.</p>
+<details class="app col"><summary>Подробнее о трансляции</summary><button onclick="stream()">Открыть трансляцию</button><button onclick="app.addFar()">Добавить ПК в трансляцию заново</button></details>
 <button onclick="go('overlay')">Оверлей на ПК</button><div class="row"><button onclick="power('sleep','Усыпить ПК?')">Сон</button><button onclick="power('shutdown','Выключить ПК?')">Выключить</button></div></section>
 <section id="t2" hidden><div id="s"></div></section>
 <nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Пульт</button><button onclick="tab(2)">Мой ПК</button></nav></main>
@@ -79,7 +79,7 @@ function open(id){current=id;const g=list.find(x=>x.id===id),box=$("card");if(!g
 const act=(text,fn,main)=>{const b=el("button",text,box);b.disabled=!online;b.className=main?"p":"";b.onclick=fn};
 if(native)act("▶ Играть на телефоне",async()=>{if(g.running||await go("play",id))stream()},true);
 if(g.running)act("Закрыть игру",()=>{if(confirm("Закрыть игру? Несохранённое пропадёт."))go("stop",id)});else act("Запустить на ПК",()=>go("play",id),!native);
-if(native)el("p","Первый раз: в трансляции нажмите на компьютер и введите показанный PIN на ПК в разделе «Телефон и ТВ».",box).className="hint"}
+if(native)el("p","Первый раз в трансляции нажмите на компьютер: PIN передастся на ПК сам.",box).className="hint"}
 async function load(){if(busy||paused||document.hidden||(native&&!pcs.list.length))return;busy=true;const r=await call({cmd:"state"});if(r.stale)return;busy=false;
 if(r.error==="pair"){paired=false;const c=app&&app.takeCode();if(c){$("c").value=c;pair()}else if(view==="main")show("main");return}
 const was=$("card").hidden;if(r.games){paired=true;if(app&&r.away)app.saveAway(r.away);if(view==="main"){$("main").hidden=false;$("login").hidden=true}

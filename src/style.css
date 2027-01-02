@@ -270,3 +270,5 @@ article:hover .more,article .more:focus-visible{opacity:1}
 .top-bar{position:relative;z-index:20}.top-bar .search{flex:1}
 .add-menu{position:absolute;left:0;top:calc(100% + 4px)}
 article .info{display:block;color:var(--muted);font-size:12px}
+.state{padding:4px 12px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.state.ok{color:#39dc99;border-color:#39dc9966}
+details{margin-top:10px}summary{cursor:pointer;color:var(--muted)}

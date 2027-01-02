@@ -41,6 +41,10 @@ shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "KeepService.java"), "app
 sub("app/src/main/AndroidManifest.xml", "<application", "".join(f'<uses-permission android:name="android.permission.{p}" />\n    ' for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "POST_NOTIFICATIONS")) + "<application")
 sub("app/src/main/AndroidManifest.xml", "</application>", '<service android:name=".KeepService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>')
 
+# PIN трансляции сам уходит на ПК
+sub("app/src/main/java/com/limelight/PcView.java", "final String pinStr = PairingManager.generatePinString();",
+    "final String pinStr = PairingManager.generatePinString();\n                        RemoteActivity.sendPin(pinStr);")
+
 # версия и репозиторий для проверки обновлений
 import json
 screen = "app/src/main/java/com/limelight/RemoteActivity.java"
