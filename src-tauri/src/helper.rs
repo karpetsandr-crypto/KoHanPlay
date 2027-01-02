@@ -33,6 +33,7 @@ pub fn handle(args: &[String]) -> bool {
 
 // сеть живёт, пока нет флага остановки и открыт лаунчер
 fn lan(core: &str, flag: &str, pid: &str, rest: &[&str]) {
+    allow_chat();
     let Ok(mut child) = quiet(core, rest).spawn() else { return };
     let parent = sysinfo::Pid::from_u32(pid.parse().unwrap_or(0));
     let mut system = sysinfo::System::new();
@@ -42,6 +43,15 @@ fn lan(core: &str, flag: &str, pid: &str, rest: &[&str]) {
         thread::sleep(Duration::from_secs(1));
     }
     let _ = child.kill();
+}
+
+// чат и файлы комнаты: брандмауэр пускает только из виртуальной сети
+fn allow_chat() {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let _ = quiet("netsh", &["advfirewall", "firewall", "delete", "rule", "name=KoHanPlayLAN"]).status();
+    let program = format!("program={}", exe.display());
+    let port = format!("localport={}", crate::chat::PORT);
+    let _ = quiet("netsh", &["advfirewall", "firewall", "add", "rule", "name=KoHanPlayLAN", "dir=in", "action=allow", "protocol=TCP", &port, "remoteip=10.0.0.0/8", "profile=any", &program]).status();
 }
 
 fn sunshine(exe: &str, pass: &str) {

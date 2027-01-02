@@ -272,3 +272,14 @@ article:hover .more,article .more:focus-visible{opacity:1}
 article .info{display:block;color:var(--muted);font-size:12px}
 .state{padding:4px 12px;border:1px solid var(--line);border-radius:20px;color:var(--muted)}.state.ok{color:#39dc99;border-color:#39dc9966}
 details{margin-top:10px}summary{cursor:pointer;color:var(--muted)}
+.room-head h2{margin:0;flex:1}
+.member{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:12px}
+.member>span{display:grid;flex:1;min-width:150px;overflow-wrap:anywhere}.member small,.chat small{color:var(--muted);font-size:12px}
+.member.away{opacity:.5}
+.member progress{width:100%;accent-color:var(--cyan)}
+.dot{width:10px;height:10px;border-radius:50%;background:#777}.dot.good{background:#39dc99}.dot.mid{background:#ffbe40}.dot.bad{background:#ff5b6e}
+.chat{display:flex;flex-direction:column;gap:8px;height:260px;overflow-y:auto}
+.chat p{display:grid;margin:0;align-self:flex-start;max-width:80%;padding:6px 10px;border-radius:10px;background:#ffffff0c;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.chat p.mine{align-self:flex-end;background:#7a1ee855}
+.chat+form input{flex:1}
+nav .badge{margin-left:auto;width:9px;height:9px;border-radius:50%;background:var(--magenta);box-shadow:0 0 8px var(--magenta)}

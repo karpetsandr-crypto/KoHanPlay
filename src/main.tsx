@@ -16,6 +16,7 @@ import { Deck } from "./Deck";
 import { Home as HomePage } from "./Home";
 import { Bells, useGamepad } from "./Shell";
 import { Lan } from "./Lan";
+import { useLan } from "./lanStore";
 import { Library } from "./Library";
 
 const menu = [["home", Home, "Главная"], ["library", Gamepad2, "Библиотека"], ["optimize", Cpu, "Оптимизация"], ["remote", Wifi, "Телефон и ТВ"], ["lan", Network, "Локальная сеть"], ["monitor", Activity, "Мониторинг"], ["settings", Settings, "Настройки"]] as const;
@@ -45,6 +46,8 @@ function Count() {
 
 function App() {
   useGamepad();
+  const lan = useLan();
+  const news = lan.unread > 0 || lan.transfers.some((t) => t.waiting);
   const { mode, zoom, change } = useZoom();
   const [update, setUpdate] = useState<Update | null>(null);
   const [status, setStatus] = useState("Готово к работе");
@@ -89,7 +92,7 @@ function App() {
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
-          <button key={id} aria-current={id === page ? "page" : undefined} onClick={() => setPage(id)}><Icon size={20} />{label}</button>
+          <button key={id} aria-current={id === page ? "page" : undefined} onClick={() => setPage(id)}><Icon size={20} />{label}{id === "lan" && news && <i className="badge" />}</button>
         ))}
         <div className="promo"><strong>KoHanPlay</strong>Твой игровой помощник на каждый день</div>
       </nav>
@@ -112,7 +115,7 @@ function App() {
             {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
             {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
             <Extra tab={tab} />
-            <p>Версия 0.36.1</p>
+            <p>Версия 0.37.0</p>
           </section>
         ) : page === "optimize" ? (
           <Optimize />
@@ -131,7 +134,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.36.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.37.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>
