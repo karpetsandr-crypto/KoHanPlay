@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { check, Update } from "@tauri-apps/plugin-updater";
-import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Network, Puzzle, BarChart3, Minus, Square, X } from "lucide-react";
+import { Home, Gamepad2, Settings, Cpu, Bot, Activity, Wifi, Network, Puzzle, BarChart3, Minus, Square, X, Tv } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Monitor, Overlay } from "./Monitor";
@@ -17,6 +17,7 @@ import { Home as HomePage } from "./Home";
 import { Bells, useGamepad } from "./Shell";
 import { Lan } from "./Lan";
 import { Welcome } from "./Welcome";
+import { Couch, toggleCouch } from "./Couch";
 import { useLan } from "./lanStore";
 import { Library } from "./Library";
 
@@ -89,6 +90,7 @@ function App() {
   return (
     <div data-page={page} className={`app${calm ? " calm" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
       <Welcome zoom={mode} setZoom={change} calm={calm} setCalm={(v) => toggle("calm", v, setCalm)} go={setPage} />
+      <Couch />
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
@@ -97,6 +99,7 @@ function App() {
         <div className="promo"><strong>KoHanPlay</strong>Твой игровой помощник на каждый день</div>
       </nav>
       <div className="top" data-tauri-drag-region>
+        <button aria-label="Режим «с дивана»" title="Режим «с дивана» (F11)" onClick={toggleCouch}><Tv size={17} /></button>
         <Bells />
         <button aria-label="Свернуть" onClick={() => win.minimize()}><Minus size={16} /></button>
         <button aria-label="Развернуть" onClick={() => win.toggleMaximize()}><Square size={14} /></button>
@@ -122,7 +125,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.41.0</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.42.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

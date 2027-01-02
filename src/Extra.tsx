@@ -15,6 +15,7 @@ export function Extra({ calm, setCalm, zoom, setZoom, checkNow, status }: Props)
   const [cfg, setCfg] = useState(load);
   const [auto, setAuto] = useState(false);
   const [sound, setSoundState] = useState(soundOn);
+  const [couch, setCouch] = useState(() => localStorage.getItem("couchStart") === "1");
   const [msg, setMsg] = useState("");
   const [home, setHome] = useState(() => Object.fromEntries(blocks.map(([k]) => [k, shown(k)])));
   useEffect(() => { isEnabled().then(setAuto).catch(() => {}); }, []);
@@ -39,6 +40,7 @@ export function Extra({ calm, setCalm, zoom, setZoom, checkNow, status }: Props)
         <h2>Общие</h2>
         {check("Запускать вместе с Windows", auto, (v) => act(async () => { await (v ? enable() : disable()); setAuto(v); }, "Сохранено"))}
         {check("Отключить свечение и анимации", calm, setCalm)}
+        {check("Открывать режим «с дивана» при запуске", couch, (v) => { localStorage.setItem("couchStart", v ? "1" : "0"); setCouch(v); })}
         {check("Звуки интерфейса", sound, (v) => { setSound(v); setSoundState(v); })}
         <label>Размер интерфейса<select value={zoom} onChange={(e) => setZoom(e.target.value)}><option value="auto">Авто, под размер окна</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
         <div className="bar"><button className="act" onClick={checkNow}>Проверить обновления</button><button className="chip" onClick={() => dispatchEvent(new Event("welcome"))}>Пройти первый запуск</button><span role="status">{status}</span></div>

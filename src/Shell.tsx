@@ -19,9 +19,11 @@ export function useGamepad() {
   useEffect(() => {
     let held = "";
     const move = (dx: number, dy: number) => {
-      const all = Array.from(document.querySelectorAll<HTMLElement>("button,input,select,summary")).filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent && getComputedStyle(e).opacity !== "0");
+      // в режиме «с дивана» выбор не уходит под него
+      const scope: ParentNode = document.querySelector(".couch") ?? document;
+      const all = Array.from(scope.querySelectorAll<HTMLElement>("button,input,select,summary")).filter((e) => !(e as HTMLButtonElement).disabled && e.offsetParent && getComputedStyle(e).opacity !== "0");
       const from = document.activeElement?.getBoundingClientRect();
-      if (!from || document.activeElement === document.body) return all[0]?.focus();
+      if (!from || !(scope === document ? document.activeElement !== document.body : (scope as Element).contains(document.activeElement))) return all[0]?.focus();
       const next = all.map((e) => {
         const r = e.getBoundingClientRect();
         const x = r.x + r.width / 2 - from.x - from.width / 2, y = r.y + r.height / 2 - from.y - from.height / 2;
@@ -35,16 +37,26 @@ export function useGamepad() {
       const pad = document.hasFocus() ? navigator.getGamepads().find(Boolean) : null;
       if (!pad) return;
       const [x, y] = pad.axes;
-      const key = pad.buttons[0]?.pressed ? "a" : pad.buttons[1]?.pressed ? "b" : pad.buttons[12]?.pressed || y < -0.6 ? "u" : pad.buttons[13]?.pressed || y > 0.6 ? "d" : pad.buttons[14]?.pressed || x < -0.6 ? "l" : pad.buttons[15]?.pressed || x > 0.6 ? "r" : "";
+      const key = pad.buttons[0]?.pressed ? "a" : pad.buttons[1]?.pressed ? "b" : pad.buttons[12]?.pressed || y < -0.6 ? "u" : pad.buttons[13]?.pressed || y > 0.6 ? "d" : pad.buttons[14]?.pressed || x < -0.6 ? "l" : pad.buttons[15]?.pressed || x > 0.6 ? "r" : pad.buttons[9]?.pressed ? "s" : "";
       if (key === held) return;
       held = key;
       if (key === "a") (document.activeElement as HTMLElement | null)?.click();
-      if (key === "b") Array.from(document.querySelectorAll<HTMLButtonElement>("main button")).find((e) => e.textContent?.startsWith("← Назад"))?.click();
+      if (key === "b") (document.querySelector<HTMLButtonElement>(".couch .exit") ?? Array.from(document.querySelectorAll<HTMLButtonElement>("main button")).find((e) => e.textContent?.startsWith("← Назад")))?.click();
+      if (key === "s") dispatchEvent(new Event("couch"));
       if (key === "u") move(0, -1);
       if (key === "d") move(0, 1);
       if (key === "l") move(-1, 0);
       if (key === "r") move(1, 0);
     }, 90);
-    return () => clearInterval(timer);
+    // стрелки клавиатуры и пульта работают в режиме «с дивана»
+    const arrows = (e: KeyboardEvent) => {
+      const d = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, number[]>)[e.key];
+      const couch = document.querySelector(".couch");
+      if (!couch) return;
+      if (e.key === "Escape") couch.querySelector<HTMLButtonElement>(".exit")?.click();
+      if (d) { e.preventDefault(); move(d[0], d[1]); }
+    };
+    addEventListener("keydown", arrows);
+    return () => { clearInterval(timer); removeEventListener("keydown", arrows); };
   }, []);
 }
