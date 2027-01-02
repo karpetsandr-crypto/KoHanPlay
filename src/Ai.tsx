@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Specs } from "./Optimize";
+import { Notice } from "./Notice";
 
 type Msg = [fromAi: boolean, text: string, sent?: string];
 const walk = "Совет по прохождению без спойлеров";
@@ -82,7 +83,7 @@ export function AiMode({ id, game, specs, gpu, fps, goal = "60" }: { id: number;
           <div className="bar">{quick.map((q) => <button key={q} className="chip" disabled={busy} onClick={() => ask(q)}>{q}</button>)}</div>
           {chat.map(([ai, text], i) => <div key={i} className={ai ? "bubble ai-bubble" : "bubble"}>{ai ? <Rich text={text} /> : text}</div>)}
           {busy && <div className="bar"><span>Думаю… {seconds} с</span><button className="chip" onClick={() => { request.current++; setBusy(false); setChat(chat.slice(0, -1)); }}>Отменить</button></div>}
-          {msg && <p role="status">{msg}</p>}
+          <Notice text={msg} />
           <div className="bar">
             <input className="search" aria-label="Вопрос" placeholder="Задайте свой вопрос" value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ask(question)} />
             <button className="primary" disabled={busy} onClick={() => ask(question)}>{hasKey ? "Спросить" : "Открыть Gemini"}</button>

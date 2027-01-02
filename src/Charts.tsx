@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Smartphone } from "lucide-react";
 import { ConfirmButton } from "./Confirm";
 import { load, warnings } from "./settings";
+import { Notice } from "./Notice";
 
 type Sensor = { id: string; name: string; unit: string; off: boolean; values: (number | null)[] };
 type Data = { list: Sensor[]; points: number; top: [string, number, number][]; cores: number[]; off: string[] };
@@ -100,7 +101,7 @@ export function Charts() {
       {(open === "cpu" || open === "all") && data.cores.length > 0 && <section className="panel"><div className="bar head"><h2>Ядра процессора</h2><Phone off={data.off.includes("cores")} onClick={() => toggle("cores", data.off.includes("cores"))} /></div><div className="cores">{data.cores.map((c, i) => <div key={i} title={`Поток ${i + 1}: ${c}%`}><i style={{ height: `${c}%` }} /></div>)}</div></section>}
       {data.top.length > 0 && <section className="panel">
         <div className="bar head"><h2>Кто грузит компьютер</h2><Phone off={data.off.includes("top")} onClick={() => toggle("top", data.off.includes("top"))} /></div>
-        {msg && <p role="status">{msg}</p>}
+        <Notice text={msg} />
         {data.top.map(([n, cpu, mem]) => <div key={n} className="bar head"><span>{n}</span><span>ЦП {cpu.toFixed(1)}% · {mem} МБ</span><ConfirmButton className="chip" label="Закрыть" onConfirm={() => close(n)} /></div>)}
       </section>}
     </>

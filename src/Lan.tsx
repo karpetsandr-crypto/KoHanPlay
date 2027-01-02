@@ -5,6 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { Paperclip } from "lucide-react";
 import { ConfirmButton } from "./Confirm";
 import { accept, answer, create, forget, invite, join, leave, mine, others, say, sendFile, settings, useLan, viewing } from "./lanStore";
+import { Notice } from "./Notice";
 
 const size = (n: number) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(1)} ГБ` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} МБ` : `${Math.ceil(n / 1024)} КБ`);
 const ping = (ms: string) => (+ms < 60 ? "good" : +ms < 150 ? "mid" : "bad");
@@ -54,7 +55,7 @@ export function Lan() {
 
   if (!s.room) return (
     <>
-      {(s.error || note) && <p role="status">{s.error || note}</p>}
+      <Notice text={s.error || note} fixes={s.room ? [{ when: /подключиться/, label: "Переподключиться", run: () => join(s.room!) }] : []} />
       <section className="panel">
         <label>Ваше имя<input value={s.me} maxLength={30} onChange={(e) => settings({ me: e.target.value })} /></label>
         <form className="bar" onSubmit={(e) => { e.preventDefault(); create(title.trim() || `Комната ${s.me}`); }}>
@@ -84,7 +85,7 @@ export function Lan() {
 
   return (
     <>
-      {(s.error || note) && <p role="status">{s.error || note}</p>}
+      <Notice text={s.error || note} fixes={s.room ? [{ when: /подключиться/, label: "Переподключиться", run: () => join(s.room!) }] : []} />
       <section className="panel">
         <div className="bar room-head">
           <h2>{s.room.title}</h2>

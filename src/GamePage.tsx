@@ -6,6 +6,36 @@ import { AiMode } from "./Ai";
 import { Requirements } from "./Requirements";
 import { ConfirmButton } from "./Confirm";
 import { History, Profile } from "./Profile";
+import { Notice } from "./Notice";
+
+// яркий цвет обложки для кнопок и рамок карточки
+function accent(src: string) {
+  return new Promise<string>((done) => {
+    const img = new Image();
+    img.onerror = () => done("");
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 24; canvas.height = 36;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(img, 0, 0, 24, 36);
+        const d = ctx.getImageData(0, 0, 24, 36).data;
+        let r = 0, g = 0, b = 0, total = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const max = Math.max(d[i], d[i + 1], d[i + 2]), min = Math.min(d[i], d[i + 1], d[i + 2]);
+          // насыщенные и светлые точки важнее серых и чёрных
+          const weight = ((max - min) / 255) ** 2 * (max / 255);
+          r += d[i] * weight; g += d[i + 1] * weight; b += d[i + 2] * weight; total += weight;
+        }
+        if (total < 1) return done("");
+        const top = Math.max(r, g, b) / total;
+        const k = 210 / Math.max(top, 1) / total;
+        done(`rgb(${Math.round(r * k)} ${Math.round(g * k)} ${Math.round(b * k)})`);
+      } catch { done(""); }
+    };
+    img.src = src;
+  });
+}
 
 export type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Info = { text: string; genres: string[]; date: string; shots: string[]; back: string };
@@ -23,6 +53,8 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
   const [msg, setMsg] = useState("");
   const [copies, setCopies] = useState<number[]>([]);
   const [found, setFound] = useState<[string, string][] | null>(null);
+  const [art, setArt] = useState<{ src: string; color: string } | null>(null);
+  useEffect(() => { invoke<string | null>("cover", { id }).then(async (src) => setArt(src ? { src, color: await accent(src) } : null)).catch(() => setArt(null)); }, [id, msg]);
   useEffect(() => {
     setInfo(null);
     invoke<Info | null>("details", { id }).then(setInfo).catch((e) => setMsg(String(e)));
@@ -47,10 +79,12 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
     const path = await open({ directory: true });
     if (path) { await invoke("set_save_dir", { id, path }); setPlaces([String(path)]); }
   };
+  const wide = info?.back || info?.shots[0];
   return (
-    <>
+    <div className="game" style={art?.color ? ({ "--accent": art.color } as React.CSSProperties) : undefined}>
       <button className="chip" onClick={back}>← Назад</button>
-      <header className="gamehead" style={info?.back ? { backgroundImage: `linear-gradient(90deg,#0b0b26 35%,#0b0b2699),url(${info.back})` } : undefined}>
+      <header className="gamehead">
+        {(wide || art) && <img key={wide || "cover"} className={wide ? "backdrop" : "backdrop soft"} src={wide || art!.src} alt="" onError={(e) => (e.currentTarget.hidden = true)} />}
         {cover}
         <div>
           <h1>{name}</h1>
@@ -64,7 +98,7 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
           </div>
         </div>
       </header>
-      {msg && <p role="status">{msg}</p>}
+      <Notice text={msg} fixes={[{ when: /os error 740/, label: "Запускать от администратора", run: async () => { await update({ admin: true }); act("play", { id }, () => ""); } }, { when: /os error (2|3)\b/, label: "Открыть папку игры", run: () => act("open_folder", { id }, () => "") }]} />
       {info?.text && <section className="panel"><h2>Об игре</h2><p>{info.text.replace(/<[^>]*>/g, "").replace(/&quot;/g, "\"").replace(/&amp;/g, "&")}</p></section>}
       {info && info.shots.length > 0 && <div className="shots">{info.shots.map((s) => <button key={s} aria-label="Скриншот" onClick={() => setBig(s)}><img src={s} alt="" /></button>)}</div>}
       {big && <button className="viewer" aria-label="Закрыть" onClick={() => setBig(null)}><img src={big} alt="" /></button>}
@@ -100,6 +134,6 @@ export function GamePage({ game, cover, back, changed, go }: { go: (page: "optim
         <button className="act" onClick={() => { localStorage.setItem("optGame", String(id)); go("optimize"); }}>Требования, советы и ИИ в «Оптимизации»</button>
         <label>Мои настройки<textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => invoke("set_note", { id, note })} /></label>
       </section>
-    </>
+    </div>
   );
 }

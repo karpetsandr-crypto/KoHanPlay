@@ -5,6 +5,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { blocks, shown } from "./Home";
 import { load, store, names, Config } from "./settings";
+import { Notice } from "./Notice";
 
 type Props = { calm: boolean; setCalm: (v: boolean) => void; zoom: string; setZoom: (v: string) => void; checkNow: () => void; status: string };
 const corners = ["Слева сверху", "Справа сверху", "Слева снизу", "Справа снизу"];
@@ -31,7 +32,7 @@ export function Extra({ calm, setCalm, zoom, setZoom, checkNow, status }: Props)
   );
   return (
     <>
-      {msg && <p role="status">{msg}</p>}
+      <Notice text={msg} />
       <section className="panel">
         <h2>Общие</h2>
         {check("Запускать вместе с Windows", auto, (v) => act(async () => { await (v ? enable() : disable()); setAuto(v); }, "Сохранено"))}

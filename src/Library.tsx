@@ -5,6 +5,7 @@ import { GamePage } from "./GamePage";
 import { ConfirmButton } from "./Confirm";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Plus, Search, FolderOpen, Play, CheckSquare, MoreHorizontal } from "lucide-react";
+import { Notice } from "./Notice";
 
 type Game = [id: number, name: string, args: string, kind: string, fav: boolean, seconds: number, last: number, running: boolean, admin: boolean];
 type Found = [name: string, target: string, dir: string, likely: boolean];
@@ -96,7 +97,7 @@ export function Library({ go }: { go: (page: "optimize" | "remote") => void }) {
           <button onClick={scanFolder}><FolderOpen size={16} /> Папка с играми</button>
         </div>}
       </div>
-      {message && <p role="status">{message}</p>}
+      <Notice text={message} />
       {found && (
         <section className="panel">
           <h2>Что добавить?</h2>

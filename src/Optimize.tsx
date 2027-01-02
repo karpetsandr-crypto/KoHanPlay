@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { score } from "./gpu";
 import { AiMode } from "./Ai";
 import { Requirements } from "./Requirements";
+import { Notice } from "./Notice";
 
 export type Specs = { vram: number; ram: number; width: number; height: number; hz: number; cpu: string };
 type Check = { id: string; title: string; current: string; value: string; target: string; ok: boolean; button: string };
@@ -103,7 +104,7 @@ function Advisor() {
           <button className="primary" onClick={() => { const level = quality(gpu, specs, goal, offset); apply("cs2_apply", { level, vram: specs.vram }, "Настройки CS2 применены. Прежние сохранены"); }}>Применить в CS2</button>
           <button className="chip" onClick={() => apply("cs2_restore", {}, "Прежние настройки возвращены")}>Вернуть мои</button>
         </div>}
-        {msg && <p role="status">{msg}</p>}
+        <Notice text={msg} />
       </> : <p>Сначала добавьте игру в библиотеку.</p>}
     </section>
   );
@@ -164,7 +165,7 @@ function PcCheck() {
   };
   return (
     <section className="panel">
-      {message && <p role="status">{message}</p>}
+      <Notice text={message} />
       {confirm && <div className="bar"><strong>Картинка в порядке? Через 15 секунд верну как было.</strong><button className="primary" onClick={keepHz}>Оставить</button></div>}
       {checks.length > 0 && <div className="bar head"><h2>{checks.length - bad.length} из {checks.length} в порядке</h2>{bad.length > 1 && <button className="primary" onClick={fixAll}>Исправить всё</button>}</div>}
       <Driver />

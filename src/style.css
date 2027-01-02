@@ -291,3 +291,31 @@ nav .badge{margin-left:auto;width:9px;height:9px;border-radius:50%;background:va
 .verdict{margin:0;font-weight:600}.verdict.good{color:#39dc99}.verdict.mid{color:#ffbe40}
 .phone{padding:4px 9px}
 .disk{display:grid;gap:4px}.disk .meter{min-width:2px}
+/* единый вид вкладок */
+.panel{padding:18px;gap:12px}
+.panel h2{margin:0;font-size:18px}
+.panel>button,.panel>.act,.panel>.primary,.panel>.chip{justify-self:start}
+.act,.primary{min-height:40px;padding:9px 18px;font-size:15px;border-radius:10px;text-align:center}
+.primary{max-width:100%}
+.chip{min-height:32px}
+input,select,textarea{border-radius:10px;font-size:15px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+main>*{animation:appear .25s ease-out}
+@keyframes appear{from{opacity:0}}
+.calm main>*,.calm .backdrop{animation:none}
+.notice{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--warn);border-radius:10px;background:#1b1245;color:var(--warn)}
+.notice span{flex:1;min-width:180px}
+main>.notice{position:sticky;top:0;z-index:15}
+/* живая карточка игры */
+.game{display:flex;flex-direction:column;gap:14px;--accent:var(--magenta)}
+.game>.chip{align-self:flex-start}
+.gamehead{position:relative;overflow:hidden;min-height:clamp(260px,42vh,440px);align-items:flex-end;border-color:var(--accent);box-shadow:0 10px 40px -18px var(--accent);transition:border-color .6s,box-shadow .6s}
+.gamehead .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:appear .8s ease-out}
+.gamehead .backdrop.soft{filter:blur(28px) saturate(1.4);transform:scale(1.2)}
+.gamehead::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#080818f2 8%,#08081899 45%,#08081822)}
+.gamehead>:not(.backdrop){position:relative;z-index:1}
+.gamehead h1{margin:0;font-size:clamp(26px,3.4vw,46px);text-shadow:0 2px 16px #000}
+.gamehead .cover{width:150px;box-shadow:0 8px 24px #000a}
+.game .primary{background:linear-gradient(90deg,var(--violet),var(--accent));min-width:180px;font-size:18px;transition:background .6s}
+.game .panel{border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.game .panel h2{border-left:3px solid var(--accent);padding-left:10px}

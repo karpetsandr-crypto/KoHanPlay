@@ -1,6 +1,7 @@
 // профиль запуска и история игры в её карточке
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Notice } from "./Notice";
 
 export function Profile({ id }: { id: number }) {
   const [p, setP] = useState<[boolean, boolean, string] | null>(null);
@@ -9,7 +10,7 @@ export function Profile({ id }: { id: number }) {
   useEffect(() => { invoke<[boolean, boolean, string]>("profile", { id }).then(setP).catch((e) => setMsg(String(e))); }, [id]);
   const mode = !p || p[2] === "" ? "global" : p[2] === "off" ? "off" : "own";
   useEffect(() => { if (mode === "own") invoke<[string, number][]>("apps").then(setApps).catch((e) => setMsg(String(e))); }, [mode]);
-  if (!p) return msg ? <p role="status">{msg}</p> : null;
+  if (!p) return <Notice text={msg} />;
   const [autosave, overlay, boost] = p;
   const store = (next: [boolean, boolean, string]) => {
     setP(next);
@@ -20,7 +21,7 @@ export function Profile({ id }: { id: number }) {
   return (
     <section className="panel">
       <h2>Профиль запуска</h2>
-      {msg && <p role="status">{msg}</p>}
+      <Notice text={msg} />
       <label className="check"><input type="checkbox" checked={autosave} onChange={(e) => store([e.target.checked, overlay, boost])} />Копировать сохранения после выхода (пять последних)</label>
       <label className="check"><input type="checkbox" checked={overlay} onChange={(e) => store([autosave, e.target.checked, boost])} />Включать оверлей</label>
       <label>Игровой режим

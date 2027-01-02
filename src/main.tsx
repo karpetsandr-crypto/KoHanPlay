@@ -120,7 +120,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.39.1</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.40.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

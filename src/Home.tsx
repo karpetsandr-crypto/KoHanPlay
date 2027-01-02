@@ -8,6 +8,7 @@ import { Cover } from "./Library";
 import { rows } from "./Requirements";
 import type { Game } from "./GamePage";
 import type { Specs } from "./Optimize";
+import { Notice } from "./Notice";
 
 const hours = (s: number) => (s < 60 ? "ещё не играли" : s < 3600 ? `${Math.round(s / 60)} мин` : `${(s / 3600).toFixed(1)} ч`);
 const ago = (t: number) => { if (!t) return ""; const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "сегодня" : d === 1 ? "вчера" : `${d} дн. назад`; };
@@ -91,7 +92,7 @@ export function Home({ openGame, toLibrary }: { openGame: (id: number) => void; 
 
   return (
     <>
-      {msg && <p role="status">{msg}</p>}
+      <Notice text={msg} />
       {games.length > 0 && <input className="search" aria-label="Поиск игр" placeholder="Поиск игр" value={query} onChange={(e) => setQuery(e.target.value)} />}
       {query.trim() && (found.length ? row("Найдено", found, false, found.length) : <section className="panel"><p>Ничего не нашлось.</p></section>)}
       <header className="hero2 fade">

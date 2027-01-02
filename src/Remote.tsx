@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { invoke } from "@tauri-apps/api/core";
+import { Notice } from "./Notice";
 
 const rule = `"nodeAttrs": [
     {"target": ["autogroup:member"], "attr": ["funnel"]},
@@ -78,13 +79,13 @@ export function Remote() {
     act("remote_enable", "Готово", { on: value });
   };
   const outside = (value: boolean) => { setOn(value); localStorage.setItem("away", value ? "1" : "0"); act(value ? "tunnel_start" : "tunnel_stop_cmd", "Готово"); };
-  if (!info) return msg ? <p role="status">{msg}</p> : null;
+  if (!info) return <Notice text={msg} />;
   const [enabled, home, code] = info;
   const offline = home === "http://:8765";
   const stream = running === true && configured;
   return (
     <>
-      {msg && <p role="status">{msg}</p>}
+      <Notice text={msg} />
 
       <Card title="Телефон" ok={enabled && paired} status={!enabled ? "Выключено" : paired ? "Подключён" : "Ждёт телефон"}>
         <p>Игры, пульт и нагрузка ПК прямо с телефона.</p>
