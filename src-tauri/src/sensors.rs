@@ -94,24 +94,35 @@ fn hidden(app: &App) -> Vec<String> {
         .unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(str::to_string).collect()
 }
 
-// скрытые датчики не передаются; пустые (не читаются на этом ПК) тоже
-pub fn data(app: &App, points: usize) -> Value {
+// на телефон уходят только отмеченные датчики; пустые (не читаются на этом ПК) не передаются никуда
+pub fn data(app: &App, points: usize, phone: bool) -> Value {
     let off = hidden(app);
     let history = HISTORY.lock().map(|h| h.iter().skip(h.len().saturating_sub(points)).copied().collect::<Vec<_>>()).unwrap_or_default();
     let list: Vec<Value> = DEFS.iter().enumerate().filter_map(|(i, d)| {
         let values: Vec<Option<f32>> = history.iter().map(|r| r[i].map(|v| (v * 100.0).round() / 100.0)).collect();
         let present = values.iter().any(Option::is_some);
         let off = off.iter().any(|o| o == d.0);
-        (present || off).then(|| json!({ "id": d.0, "name": d.1, "unit": d.2, "off": off, "values": if off { vec![] } else { values } }))
+        (present || off).then(|| json!({ "id": d.0, "name": d.1, "unit": d.2, "off": off, "values": if off && phone { vec![] } else { values } }))
     }).collect();
-    let show = |id: &str| !off.iter().any(|o| o == id);
+    let show = |id: &str| !phone || !off.iter().any(|o| o == id);
     json!({ "list": list, "points": points,
         "top": if show("top") { TOP.lock().map(|t| t.clone()).unwrap_or_default() } else { vec![] },
         "cores": if show("cores") { CORES.lock().map(|c| c.clone()).unwrap_or_default() } else { vec![] }, "off": off })
 }
 
 #[tauri::command(async)]
-pub fn monitor_data(app: State<App>, points: usize) -> Value { data(&app, points.min(KEEP)) }
+pub fn monitor_data(app: State<App>, points: usize) -> Value { data(&app, points.min(KEEP), false) }
+
+// «Закрыть» в списке тяжёлых программ; системные не трогаем
+#[tauri::command(async)]
+pub fn app_close(name: String) -> R<()> {
+    const KEEP_ALIVE: [&str; 11] = ["system", "explorer.exe", "csrss.exe", "winlogon.exe", "wininit.exe", "services.exe", "lsass.exe", "smss.exe", "svchost.exe", "dwm.exe", "kohanplay.exe"];
+    if KEEP_ALIVE.contains(&name.to_lowercase().as_str()) { return Err("Эту программу закрывать нельзя".into()); }
+    let mut system = sysinfo::System::new();
+    system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let closed = system.processes().values().filter(|p| p.name().to_string_lossy() == name).filter(|p| p.kill()).count();
+    if closed == 0 { Err("Не получилось закрыть: программа уже закрыта или защищена".into()) } else { Ok(()) }
+}
 
 #[tauri::command]
 pub fn monitor_show(app: State<App>, id: String, show: bool) -> R<()> {

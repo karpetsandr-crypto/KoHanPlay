@@ -34,7 +34,7 @@ pub fn handle(args: &[String]) -> bool {
 // сеть живёт, пока нет флага остановки и открыт лаунчер
 fn lan(core: &str, flag: &str, pid: &str, rest: &[&str]) {
     allow_chat();
-    let Ok(mut child) = quiet(core, rest).spawn() else { return };
+    let Ok(mut child) = quiet(protected(core), rest).spawn() else { return };
     let parent = sysinfo::Pid::from_u32(pid.parse().unwrap_or(0));
     let mut system = sysinfo::System::new();
     while !Path::new(flag).exists() && matches!(child.try_wait(), Ok(None)) {
@@ -43,6 +43,19 @@ fn lan(core: &str, flag: &str, pid: &str, rest: &[&str]) {
         thread::sleep(Duration::from_secs(1));
     }
     let _ = child.kill();
+}
+
+// сеть запускается из Program Files: занятый драйвер не мешает обновлениям лаунчера
+fn protected(core: &str) -> std::path::PathBuf {
+    let original = std::path::PathBuf::from(core);
+    let (Some(from), Ok(programs)) = (original.parent(), std::env::var("ProgramFiles")) else { return original };
+    let dir = Path::new(&programs).join("KoHanPlayNet");
+    let _ = std::fs::create_dir_all(&dir);
+    for file in ["easytier-core.exe", "Packet.dll", "wintun.dll", "WinDivert.dll", "WinDivert64.sys"] {
+        let _ = std::fs::copy(from.join(file), dir.join(file));
+    }
+    let copy = dir.join("easytier-core.exe");
+    if copy.is_file() { copy } else { original }
 }
 
 // чат и файлы комнаты: брандмауэр пускает только из виртуальной сети

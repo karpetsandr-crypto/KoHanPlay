@@ -63,7 +63,7 @@ function Storage() {
       {reports.length > 0 && <section className="panel"><h2>Последние сеансы</h2>{reports.map(([n, r]) => <p key={n}><b>{n}</b>: {r}</p>)}</section>}
       <section className="panel">
         <h2>Диски</h2>
-        {disks.map(([n, free, total]) => <div key={n} className="bar head"><span>{n}</span><span>свободно {gb(free)} из {gb(total)}</span></div>)}
+        {disks.map(([n, free, total]) => <div key={n} className="disk"><div className="bar head"><span>{n}</span><span>свободно {gb(free)} из {gb(total)}</span></div>{total > 0 && <div className="meter" style={{ width: `${(1 - free / total) * 100}%` }} />}</div>)}
         <button className="act" disabled={busy} onClick={() => { setBusy(true); invoke<[string, number][]>("sizes").then(setSizes).finally(() => setBusy(false)); }}>{busy ? "Считаю…" : "Посчитать размер игр"}</button>
         {sizes?.map(([n, s]) => <div key={n} className="bar head"><span>{n}</span><span>{gb(s)}</span></div>)}
       </section>
@@ -73,24 +73,11 @@ function Storage() {
 
 export function Monitor() {
   const gpu = useGpu();
-  const [games, setGames] = useState<[number, string, string, string, boolean, number][]>([]);
-  useEffect(() => { invoke<typeof games>("list").then(setGames).catch(() => {}); }, []);
-  const top = games.filter((g) => g[5] >= 60).sort((a, b) => b[5] - a[5]).slice(0, 5);
   return (
     <>
       {gpu && <h2>{gpu}</h2>}
       <Charts />
       <Storage />
-      <section className="panel">
-        <h2>Время в играх</h2>
-        {top.length === 0 && <p>Статистика появится после первой игры.</p>}
-        {top.map((g) => (
-          <div key={g[0]}>
-            <div className="bar head"><span>{g[1]}</span><span>{(g[5] / 3600).toFixed(1)} ч</span></div>
-            <div className="meter" style={{ width: `${(g[5] / top[0][5]) * 100}%` }} />
-          </div>
-        ))}
-      </section>
     </>
   );
 }
