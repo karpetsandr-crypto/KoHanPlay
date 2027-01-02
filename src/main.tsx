@@ -16,6 +16,7 @@ import { Deck } from "./Deck";
 import { Home as HomePage } from "./Home";
 import { Bells, useGamepad } from "./Shell";
 import { Lan } from "./Lan";
+import { Welcome } from "./Welcome";
 import { useLan } from "./lanStore";
 import { Library } from "./Library";
 
@@ -87,6 +88,7 @@ function App() {
   };
   return (
     <div data-page={page} className={`app${calm ? " calm" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
+      <Welcome zoom={mode} setZoom={change} calm={calm} setCalm={(v) => toggle("calm", v, setCalm)} go={setPage} />
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
@@ -120,7 +122,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.40.0</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.41.0</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>

@@ -5,6 +5,7 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { blocks, shown } from "./Home";
 import { load, store, names, Config } from "./settings";
+import { setSound, soundOn } from "./sound";
 import { Notice } from "./Notice";
 
 type Props = { calm: boolean; setCalm: (v: boolean) => void; zoom: string; setZoom: (v: string) => void; checkNow: () => void; status: string };
@@ -13,6 +14,7 @@ const corners = ["Слева сверху", "Справа сверху", "Сле
 export function Extra({ calm, setCalm, zoom, setZoom, checkNow, status }: Props) {
   const [cfg, setCfg] = useState(load);
   const [auto, setAuto] = useState(false);
+  const [sound, setSoundState] = useState(soundOn);
   const [msg, setMsg] = useState("");
   const [home, setHome] = useState(() => Object.fromEntries(blocks.map(([k]) => [k, shown(k)])));
   useEffect(() => { isEnabled().then(setAuto).catch(() => {}); }, []);
@@ -37,8 +39,9 @@ export function Extra({ calm, setCalm, zoom, setZoom, checkNow, status }: Props)
         <h2>Общие</h2>
         {check("Запускать вместе с Windows", auto, (v) => act(async () => { await (v ? enable() : disable()); setAuto(v); }, "Сохранено"))}
         {check("Отключить свечение и анимации", calm, setCalm)}
+        {check("Звуки интерфейса", sound, (v) => { setSound(v); setSoundState(v); })}
         <label>Размер интерфейса<select value={zoom} onChange={(e) => setZoom(e.target.value)}><option value="auto">Авто, под размер окна</option><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
-        <div className="bar"><button className="act" onClick={checkNow}>Проверить обновления</button><span role="status">{status}</span></div>
+        <div className="bar"><button className="act" onClick={checkNow}>Проверить обновления</button><button className="chip" onClick={() => dispatchEvent(new Event("welcome"))}>Пройти первый запуск</button><span role="status">{status}</span></div>
       </section>
       <section className="panel">
         <h2>Главная страница</h2>
