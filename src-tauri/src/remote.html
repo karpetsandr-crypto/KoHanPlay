@@ -3,33 +3,68 @@
 h1{font-size:26px;margin-bottom:14px}h1 b{color:#b73eff}button,input{font:inherit;color:#fff;border:1px solid #8a5cff55;border-radius:14px;background:#1a1545;padding:13px}.p{background:linear-gradient(90deg,#7a1ee8,#b73eff);border:0}
 #g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}#g div{display:grid;gap:8px;align-content:start}img,.no{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:16px;background:#1a1545}span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #s{display:grid;grid-template-columns:1fr 1fr;gap:12px}#s div{background:#131130;border:1px solid #8a5cff55;border-radius:18px;padding:16px;color:#9d98c4}#s b{display:block;font-size:30px;color:#26caff}
-.col{display:grid;gap:12px;margin-top:14px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px;background:#0d0b26f2}nav button{flex:1}nav [aria-pressed=true]{background:#7a1ee8}[hidden]{display:none!important}.hint{color:#9d98c4;font-size:13px}summary{padding:10px 0}details button{width:100%;margin-top:10px}button:focus,input:focus,select:focus,summary:focus{outline:4px solid #26caff;outline-offset:2px}button{transition:transform .12s,filter .12s}button:active{transform:scale(.95);filter:brightness(1.4)}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{font-size:26px;padding:18px}label{display:grid;gap:6px}input[type=range]{padding:0}nav button{padding:13px 4px;font-size:13px}#s{grid-template-columns:1fr}#s svg{width:100%;height:80px;margin:6px 0;display:block}#s polyline{fill:none;stroke:#26caff;stroke-width:1.5;vector-effect:non-scaling-stroke}#s polygon{fill:#7a1ee840}#s .grid{stroke:#ffffff14;stroke-width:1;vector-effect:non-scaling-stroke}#s small{display:block}.cores{display:flex;gap:2px;align-items:flex-end;height:60px;margin-top:8px}.cores i{flex:1;background:#26caff}</style>
-<h1>KoHan<b>Play</b></h1><p id="m" role="status"></p>
+.col{display:grid;gap:12px;margin-top:14px}nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:12px;background:#0d0b26f2}nav button{flex:1}nav [aria-pressed=true]{background:#7a1ee8}[hidden]{display:none!important}.hint{color:#9d98c4;font-size:13px}summary{padding:10px 0}details button{width:100%;margin-top:10px}button:focus,input:focus,select:focus,summary:focus{outline:4px solid #26caff;outline-offset:2px}button{transition:transform .12s,filter .12s}button:active{transform:scale(.95);filter:brightness(1.4)}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button{font-size:26px;padding:18px}label{display:grid;gap:6px}input[type=range]{padding:0}nav button{padding:13px 4px;font-size:13px}#s{grid-template-columns:1fr}#s svg{width:100%;height:80px;margin:6px 0;display:block}#s polyline{fill:none;stroke:#26caff;stroke-width:1.5;vector-effect:non-scaling-stroke}#s polygon{fill:#7a1ee840}#s .grid{stroke:#ffffff14;stroke-width:1;vector-effect:non-scaling-stroke}#s small{display:block}.cores{display:flex;gap:2px;align-items:flex-end;height:60px;margin-top:8px}.cores i{flex:1;background:#26caff}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}header h1{margin:0}#who{padding:8px 12px;font-size:13px}
+.on{color:#39dc99}.off{color:#ff5c6c}.row{display:flex;gap:10px}.row button{flex:1}#g div{cursor:pointer}
+button:disabled{opacity:.45}#card{position:fixed;inset:0;overflow:auto;padding:16px;background:#080818;z-index:5}#card img,#card .no{max-width:220px;justify-self:center}
+#q{width:100%;margin-bottom:12px}input{min-width:0;width:100%}</style>
+<header><h1>KoHan<b>Play</b></h1><button id="who" hidden onclick="show('pcs')"></button></header><p id="m" role="status"></p>
+<section id="pcs" class="col" hidden><p>Мои компьютеры</p><div id="list" class="col"></div><button class="p" onclick="editing=false;show('add')">+ Добавить ПК</button><button onclick="editing=true;show('add')">Изменить выбранный</button><button id="upd" onclick="app.update()">Проверить обновления</button></section>
+<section id="add" class="col" hidden><p>На ПК откройте «Телефон и ТВ», включите управление и отсканируйте QR.</p>
+<button id="qr" class="p" onclick="app.scan()">Сканировать QR</button>
+<details><summary>Не получается?</summary><button onclick="search()">Найти в моей сети</button><div id="found" class="col"></div>
+<div class="col"><input id="n" placeholder="Название"><input id="u" placeholder="Адрес дома: 192.168.1.10:8765"><input id="a" placeholder="Внешний адрес: https://…ts.net"><button onclick="manual()">Сохранить</button><button id="del" onclick="remove()">Удалить этот ПК</button></div></details></section>
 <div id="login" class="col" hidden><p>Введите код из лаунчера (раздел «Телефон и ТВ»). Из чужой сети сначала нажмите там «Привязать телефон из чужой сети».</p><input id="c" inputmode="numeric" placeholder="Код"><button class="p" onclick="pair()">Подключить</button></div>
-<main id="main" hidden><section id="t0"><div id="g"></div></section><section id="t1" hidden><div id="s"></div></section>
-<section id="t2" class="col" hidden><button id="st" class="p app" onclick="Android.stream()">Открыть трансляцию</button>
-<div id="far" class="col" hidden><p><b>Вы в чужой сети.</b> Монитор, запуск игр и питание работают. Картинка игры на телефон без дополнительной настройки идёт только дома по Wi-Fi.</p>
-<button class="p app" onclick="Android.farPlay()">Играть из чужой сети</button>
-<p class="hint app">Пробная функция. Первый раз откроется страница входа в Tailscale: войдите в тот же аккаунт, что и на ПК, и вернитесь в приложение. Компьютер в трансляции добавится сам. Для мобильного интернета поставьте в настройках трансляции 720p и 10 Мбит/с.</p></div><button onclick="go('overlay')">Оверлей на ПК</button><button onclick="power('sleep','Усыпить ПК?')">Сон</button><p class="hint">После сна или выключения ПК с телефона не разбудить.</p><button onclick="power('shutdown','Выключить ПК?')">Выключить</button><button class="app" onclick="Android.settings()">Компьютеры и подключение</button></section>
-<section id="t3" class="col" hidden>
+<main id="main" hidden>
+<section id="t0"><input id="q" placeholder="Поиск игр" oninput="games()"><div id="g"></div></section>
+<section id="t1" class="col" hidden>
 <div class="keys"><button onclick="media('prev')">⏮</button><button class="p" onclick="media('play')">⏯</button><button onclick="media('next')">⏭</button><button onclick="media('down')">🔉</button><button onclick="media('mute')">🔇</button><button onclick="media('up')">🔊</button></div>
-<button class="app" onclick="cam()">📷 Телефон как камера</button><p class="hint app">Дома 1080p, из чужой сети 480p (сначала «Играть из чужой сети»). Не закрывайте экран камеры.<br>Микрофон: на ПК нужна программа VB-CABLE (кнопка в лаунчере, раздел «Телефон и ТВ»). В Discord выберите микрофон «CABLE Output».</p><button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div></section>
-<nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Мой ПК</button><button onclick="tab(2)">Управление</button><button onclick="tab(3)">Пульт</button></nav></main>
+<button id="mic" onclick="audio('mic')">Микрофон</button><p>Куда идёт звук</p><div id="outs" class="col"></div><p>Яркость мониторов</p><div id="mons" class="col"></div>
+<button class="app" onclick="cam()">📷 Телефон как камера и микрофон</button><p class="hint app">Потом на ПК нажмите «2. Включить» в разделе «Телефон и ТВ». Не закрывайте экран камеры.</p>
+<button class="app" onclick="stream()">Открыть трансляцию</button><button class="app" onclick="app.addFar()">Добавить ПК в трансляцию</button>
+<button onclick="go('overlay')">Оверлей на ПК</button><div class="row"><button onclick="power('sleep','Усыпить ПК?')">Сон</button><button onclick="power('shutdown','Выключить ПК?')">Выключить</button></div></section>
+<section id="t2" hidden><div id="s"></div></section>
+<nav><button onclick="tab(0)" aria-pressed="true">Игры</button><button onclick="tab(1)">Пульт</button><button onclick="tab(2)">Мой ПК</button></nav></main>
+<div id="card" class="col" hidden></div>
 <script>
-const $=id=>document.getElementById(id),app=window.Android,covers={};let shown="";
-const token=()=>app?app.token():localStorage.token||"";
-const call=async q=>(await fetch("/api",{method:"POST",body:JSON.stringify({...q,token:token()})})).json();
-async function pair(){$("m").textContent="Проверяю…";try{const r=await call({cmd:"pair",code:$("c").value.replace(/\s/g,"")});if(r.token){app?app.saveToken(r.token):localStorage.token=r.token;$("m").textContent="Подключено";await load()}else $("m").textContent=r.error}catch(e){$("m").textContent="Нет связи с ПК: "+e.message}}
-async function go(cmd,id){const r=await call({cmd,id});$("m").textContent=r.error||"";load()}
+const $=id=>document.getElementById(id),app=window.Android,native=!!(app&&app.request),covers={},waiting={};
+let pcs={current:"0",list:[]},view="main",list=[],route="",online=false,paired=true,seq=0,gen=0,busy=false,paused=false,current=0,editing=false;
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage[k]||"null");localStorage[k]=JSON.stringify(v)}catch{return null}};
+window.reply=(id,text,r)=>{const w=waiting[id];if(!w)return;delete waiting[id];w([text,r])};
+// в приложении запросы идут из телефона (дом или интернет), в браузере напрямую
+async function call(q){const mine=gen;let text=null,r="";
+if(native){const id=++seq;[text,r]=await new Promise(done=>{waiting[id]=done;app.request(id,JSON.stringify(q))})}
+else try{text=await(await fetch("/api",{method:"POST",body:JSON.stringify({...q,token:app?app.token():localStorage.token||""})})).text();r=location.protocol==="https:"?"away":"home"}catch{}
+if(mine!==gen)return{stale:true};online=text!==null;route=r;head();
+if(text===null)return{error:"Нет связи с ПК"};try{return JSON.parse(text)}catch{return{error:text}}}
+function head(){const b=$("who");if(!native){b.hidden=true;return}const p=pcs.list.find(x=>x.id===pcs.current);b.hidden=!p;if(!p)return;
+b.textContent=(p.name||"Мой ПК")+" · "+(online?(route==="away"?"Через интернет":"Дома"):"Не в сети")+" ▾";b.className=online?"on":"off"}
+const say=t=>$("m").textContent=t||"";
+function show(v){view=v;say("");$("card").hidden=true;for(const id of["pcs","add"])$(id).hidden=id!==v;$("main").hidden=v!=="main"||!paired;$("login").hidden=v!=="main"||paired;
+if(v==="pcs"){$("list").textContent="";for(const p of pcs.list){const b=el("button",(p.id===pcs.current?"✓ ":"")+(p.name||"Мой ПК"),$("list"));b.onclick=()=>{app.select(p.id);if(p.id===pcs.current)show("main")}}}
+if(v==="add"){const p=editing&&pcs.list.find(x=>x.id===pcs.current);$("n").value=p?p.name:"";$("u").value=p?p.url:"";$("a").value=p?p.away:"";$("del").hidden=!p;$("found").textContent=""}}
+// вызывается приложением после любого изменения списка ПК
+window.changed=()=>{gen++;for(const k in waiting)delete waiting[k];busy=false;pcs=JSON.parse(app.pcs());$("qr").hidden=pcs.tv;$("upd").textContent="Проверить обновления ("+pcs.version+")";
+for(const k in covers)delete covers[k];online=false;paired=true;const c=store("games"+pcs.current);list=c||[];head();if(!pcs.list.length){show("add");return}show("main");games();load()};
+function manual(){const u=$("u").value.trim(),a=$("a").value.trim();if(!u&&!a){say("Впишите адрес");return}(editing?app.save:app.add).call(app,$("n").value.trim(),u,a)}
+function remove(){if(confirm("Удалить этот компьютер из приложения?"))app.removePc()}
+function search(){$("found").textContent="Ищу…";app.find()}
+window.found=r=>{$("found").textContent=r.length?"":"Не найдено. Проверьте, что управление включено в лаунчере.";for(const p of r)el("button",p.name,$("found")).onclick=()=>app.pick(p.name,p.url)};
+window.back=()=>{if(!$("card").hidden){$("card").hidden=true;return true}if(view!=="main"&&pcs.list.length){show("main");return true}if(!$("t0").hidden)return false;tab(0);return true};
+window.pause=v=>{paused=v;if(!v)load()};
+async function pair(){say("Проверяю…");const r=await call({cmd:"pair",code:$("c").value.replace(/\s/g,"")});if(r.stale)return;if(r.token){app?app.saveToken(r.token):localStorage.token=r.token;paired=true;show("main");load()}else say(r.error)}
+async function go(cmd,id){const r=await call({cmd,id});if(r.stale)return;say(r.error);load();return!r.error}
 function power(c,t){if(confirm(t))go(c)}
-function tab(i){if(i===3)deck();[0,1,2,3].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
-async function cam(){const url=app.webcam&&app.webcam(location.protocol==="https:");if(url)await call({cmd:"webcam",url});else if(!app.webcam)$("m").textContent="Обновите приложение на телефоне"}
-const media=key=>call({cmd:"media",key});
+function tab(i){if(i===1)deck();[0,1,2].forEach(n=>{$("t"+n).hidden=n!==i;document.querySelectorAll("nav button")[n].setAttribute("aria-pressed",n===i)})}
+async function cam(){const url=app.webcam(route==="away");if(url)await go0({cmd:"webcam",url})}
+async function go0(q){const r=await call(q);if(!r.stale)say(r.error)}
+const media=key=>go0({cmd:"media",key});
+const stream=()=>route==="away"?app.farPlay():app.stream();
 function sound(a){if(!a||!a.devices)return;$("mic").textContent=a.muted==null?"Микрофон не найден":a.muted?"🎙 Микрофон выключен":"🎙 Микрофон включён";$("mic").className=a.muted?"":"p";
 $("outs").textContent="";for(const d of a.devices){const b=el("button",(d.on?"✓ ":"")+d.name,$("outs"));b.className=d.on?"p":"";b.onclick=()=>audio("output",d.id)}}
 async function audio(cmd,key){sound(await call({cmd,key}))}
-async function deck(){const r=await call({cmd:"deck"});if(r.error){$("m").textContent=r.error;return}sound(r.audio);$("mons").textContent="";
-r.monitors.forEach((m,i)=>{const d=el("label","Монитор "+(i+1)+(m.soft?" (программно)":""),$("mons")),x=el("input","",d);x.type="range";x.min=m.soft?50:0;x.max=100;x.value=m.value;x.onchange=()=>call({cmd:"bright",id:i,value:+x.value})})}
+async function deck(){const r=await call({cmd:"deck"});if(r.stale)return;if(r.error){say(r.error);return}sound(r.audio);$("mons").textContent="";
+r.monitors.forEach((m,i)=>{const d=el("label","Монитор "+(i+1)+(m.soft?" (программно)":""),$("mons")),x=el("input","",d);x.type="range";x.min=m.soft?50:0;x.max=100;x.value=m.value;x.onchange=()=>go0({cmd:"bright",id:i,value:+x.value})})}
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
 function draw(m){if(!m)return;const box=$("s");box.textContent="";const f=v=>v<10?v.toFixed(2):v<100?v.toFixed(1):Math.round(v);
 for(const x of m.list){if(x.off)continue;const real=x.values.filter(v=>v!=null);if(!real.length)continue;const peak=Math.max(...real),max=x.unit==="%"?100:Math.max(peak*1.15,1),start=m.points-x.values.length,now=x.values[x.values.length-1];
@@ -38,11 +73,18 @@ if(x.id==="down"||x.id==="up")el("small",f((now||0)*8)+" Мбит/с",d);
 d.insertAdjacentHTML("beforeend",'<svg viewBox="0 0 '+m.points+' 60" preserveAspectRatio="none"><path d="M0 15H'+m.points+'M0 30H'+m.points+'M0 45H'+m.points+'" class="grid"/><polygon points="'+start+',60 '+line+' '+m.points+',60"/><polyline points="'+line+'"/></svg>');el("small","пик "+f(peak),d)}
 if(m.top.length){const d=el("div","Прожорливые программы",box);for(const p of m.top)el("small",p[0]+" · ЦП "+p[1].toFixed(1)+"% · "+p[2]+" МБ",d)}
 if(m.cores.length){const d=el("div","Ядра процессора",box),row=el("p","",d);row.className="cores";for(const c of m.cores)el("i","",row).style.height=Math.max(c,3)+"%"}}
-async function load(){try{const r=await call({cmd:"state"});$("login").hidden=r.error!=="pair";if(r.error==="pair"&&app){const c=app.takeCode();if(c){$("c").value=c;pair();return}}if(r.error&&r.error!=="pair")$("m").textContent=r.error;$("main").hidden=!r.games;if(!r.games)return;
-const far=location.protocol==="https:";$("far").hidden=!far;$("st").hidden=far||!app;
-if(app&&r.away)app.saveAway(r.away);draw(r.monitor);
-const key=JSON.stringify(r.games);if(key===shown)return;shown=key;$("g").textContent="";
-for(const g of r.games){const d=el("div","",$("g")),img=el("img","",d);img.alt="";el("span",g.name,d);const b=el("button",g.running?"Закрыть":"▶ Играть",d);b.className=g.running?"":"p";b.onclick=()=>{if(!g.running||confirm("Закрыть игру? Несохранённое пропадёт."))go(g.running?"stop":"play",g.id)};
-if(covers[g.id])img.src=covers[g.id];else call({cmd:"cover",id:g.id}).then(c=>{if(c.src)img.src=covers[g.id]=c.src})}}catch{$("m").textContent="Нет связи с ПК"}}
-if(!app)document.querySelectorAll(".app").forEach(e=>e.hidden=true);load();setInterval(load,3000);
+function picture(g,box){const i=el("img","",box);i.alt="";if(covers[g.id])i.src=covers[g.id];else if(online){covers[g.id]="";call({cmd:"cover",id:g.id}).then(c=>{if(c.src){covers[g.id]=c.src;games()}})}}
+function games(){const q=$("q").value.toLowerCase();$("g").textContent="";for(const g of list.filter(x=>x.name.toLowerCase().includes(q))){const d=el("div","",$("g"));d.tabIndex=0;d.onclick=()=>open(g.id);d.onkeydown=e=>{if(e.key==="Enter")open(g.id)};picture(g,d);el("span",(g.running?"● ":"")+g.name,d)}}
+function open(id){current=id;const g=list.find(x=>x.id===id),box=$("card");if(!g){box.hidden=true;return}box.hidden=false;box.textContent="";el("button","← Назад",box).onclick=()=>box.hidden=true;picture(g,box);el("h2",g.name,box);if(!online)el("p","ПК не в сети: проверьте, что он включён и KoHanPlay запущен.",box);
+const act=(text,fn,main)=>{const b=el("button",text,box);b.disabled=!online;b.className=main?"p":"";b.onclick=fn};
+if(native)act("▶ Играть на телефоне",async()=>{if(g.running||await go("play",id))stream()},true);
+if(g.running)act("Закрыть игру",()=>{if(confirm("Закрыть игру? Несохранённое пропадёт."))go("stop",id)});else act("Запустить на ПК",()=>go("play",id),!native);
+if(native)el("p","Первый раз: в трансляции нажмите на компьютер и введите показанный PIN на ПК в разделе «Телефон и ТВ».",box).className="hint"}
+async function load(){if(busy||paused||document.hidden||(native&&!pcs.list.length))return;busy=true;const r=await call({cmd:"state"});if(r.stale)return;busy=false;
+if(r.error==="pair"){paired=false;const c=app&&app.takeCode();if(c){$("c").value=c;pair()}else if(view==="main")show("main");return}
+const was=$("card").hidden;if(r.games){paired=true;if(app&&r.away)app.saveAway(r.away);if(view==="main"){$("main").hidden=false;$("login").hidden=true}
+const changed=JSON.stringify(r.games)!==JSON.stringify(list);list=r.games;store("games"+pcs.current,list);draw(r.monitor);if(changed){games();if(!was)open(current)}say("")}
+else{say(r.error);if(view==="main")$("main").hidden=false;if(!was)open(current);games()}}
+if(native)changed();else{document.querySelectorAll(".app").forEach(e=>e.hidden=true);show("main");load()}
+setInterval(load,3000);
 </script></html>

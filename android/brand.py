@@ -34,6 +34,13 @@ with open("app/build.gradle", "a") as f:
 with open("app/build.gradle", "a") as f:
     f.write("\ndependencies {\n    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'\n}\n")
 
+# экраны приложения и служба, удерживающая связь в фоне
+os.makedirs("app/src/main/assets", exist_ok=True)
+shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "..", "src-tauri", "src", "remote.html"), "app/src/main/assets/")
+shutil.copy(os.path.join(os.path.dirname(sys.argv[1]), "KeepService.java"), "app/src/main/java/com/limelight/")
+sub("app/src/main/AndroidManifest.xml", "<application", "".join(f'<uses-permission android:name="android.permission.{p}" />\n    ' for p in ("FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CONNECTED_DEVICE", "CHANGE_NETWORK_STATE", "POST_NOTIFICATIONS")) + "<application")
+sub("app/src/main/AndroidManifest.xml", "</application>", '<service android:name=".KeepService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n    </application>')
+
 # версия и репозиторий для проверки обновлений
 import json
 screen = "app/src/main/java/com/limelight/RemoteActivity.java"
@@ -54,7 +61,7 @@ sub("app/src/main/AndroidManifest.xml", "</application>", '<activity android:nam
 m = "app/src/main/AndroidManifest.xml"
 text = open(m, encoding="utf-8").read()
 text = re.sub(r'\s*<category android:name="android\.intent\.category\.(LEANBACK_)?LAUNCHER"\s*/>', "", text)
-text = text.replace("</application>", """    <activity android:name=".RemoteActivity" android:exported="true" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
+text = text.replace("</application>", """    <activity android:name=".RemoteActivity" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:enableOnBackInvokedCallback="false" android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
