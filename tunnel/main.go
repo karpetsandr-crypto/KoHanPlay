@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"time"
 
 	"tailscale.com/tsnet"
 )
@@ -42,7 +44,7 @@ func camera(s *tsnet.Server) {
 		}
 		go func() {
 			defer in.Close()
-			out, err := s.Dial(context.Background(), "tcp", "kohan-phone:8777")
+			out, err := dialPhone(s)
 			if err != nil {
 				return
 			}
@@ -51,6 +53,44 @@ func camera(s *tsnet.Server) {
 			io.Copy(in, out)
 		}()
 	}
+}
+
+// после переустановки приложения в сети остаются старые записи с тем же именем:
+// пробуем все телефоны KoHanPlay, начиная с тех, что сейчас в сети
+func dialPhone(s *tsnet.Server) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	client, err := s.LocalClient()
+	if err != nil {
+		return nil, err
+	}
+	status, err := client.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var online, rest []string
+	for _, p := range status.Peer {
+		if p.HostName != "kohan-phone" || len(p.TailscaleIPs) == 0 {
+			continue
+		}
+		address := net.JoinHostPort(p.TailscaleIPs[0].String(), "8777")
+		if p.Online {
+			online = append(online, address)
+		} else {
+			rest = append(rest, address)
+		}
+	}
+	err = errors.New("телефон не найден в Tailscale")
+	for _, address := range append(online, rest...) {
+		attempt, stop := context.WithTimeout(ctx, 5*time.Second)
+		var out net.Conn
+		out, err = s.Dial(attempt, "tcp", address)
+		stop()
+		if err == nil {
+			return out, nil
+		}
+	}
+	return nil, err
 }
 
 // трансляция Sunshine для своих устройств из того же аккаунта Tailscale
