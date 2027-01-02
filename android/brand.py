@@ -55,7 +55,7 @@ shutil_path = os.path.join(os.path.dirname(sys.argv[1]), "CameraActivity.java")
 with open(shutil_path, encoding="utf-8") as src, open("app/src/main/java/com/limelight/CameraActivity.java", "w", encoding="utf-8") as dst:
     dst.write(src.read())
 sub("app/src/main/AndroidManifest.xml", "<application", '<uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <application')
-sub("app/src/main/AndroidManifest.xml", "</application>", '<activity android:name=".CameraActivity" android:screenOrientation="landscape" />\n    </application>')
+sub("app/src/main/AndroidManifest.xml", "</application>", '<activity android:name=".CameraActivity" android:screenOrientation="fullSensor" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />\n    </application>')
 
 # один значок: главным становится экран KoHanPlay, трансляция открывается из него
 m = "app/src/main/AndroidManifest.xml"

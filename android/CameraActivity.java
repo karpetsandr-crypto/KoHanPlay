@@ -21,13 +21,18 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
     private volatile int number;
     private boolean low, running = true;
     private int facing = Camera.CameraInfo.CAMERA_FACING_BACK;
+    private FrameLayout root;
+    private SurfaceView view;
+    private int turned = -1, shownW, shownH;
+    private android.hardware.display.DisplayManager.DisplayListener rotation;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        FrameLayout root = new FrameLayout(this);
-        SurfaceView view = new SurfaceView(this);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(0xff000000);
+        view = new SurfaceView(this);
         root.addView(view);
         Button flip = new Button(this);
         flip.setText("Сменить камеру");
@@ -36,6 +41,16 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         setContentView(root);
         holder = view.getHolder();
         holder.addCallback(this);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) root.post(this::fit); });
+        // телефон повернули: камеру нужно настроить заново
+        rotation = new android.hardware.display.DisplayManager.DisplayListener() {
+            @Override public void onDisplayAdded(int id) { }
+            @Override public void onDisplayRemoved(int id) { }
+            @Override public void onDisplayChanged(int id) {
+                if (camera != null && getWindowManager().getDefaultDisplay().getRotation() != turned) { close(); open(); }
+            }
+        };
+        ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(rotation, null);
         if (android.os.Build.VERSION.SDK_INT >= 23 && (checkSelfPermission("android.permission.CAMERA") != 0 || checkSelfPermission("android.permission.RECORD_AUDIO") != 0))
             requestPermissions(new String[] { "android.permission.CAMERA", "android.permission.RECORD_AUDIO" }, 1);
         low = getIntent().getBooleanExtra("low", false);
@@ -49,7 +64,15 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         if (camera != null || !holder.getSurface().isValid()) return;
         if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.CAMERA") != 0) return;
         try {
-            camera = Camera.open(Camera.getNumberOfCameras() > 1 ? facing : 0);
+            final int which = Camera.getNumberOfCameras() > 1 ? facing : 0;
+            camera = Camera.open(which);
+            Camera.CameraInfo info = new Camera.CameraInfo();
+            Camera.getCameraInfo(which, info);
+            turned = getWindowManager().getDefaultDisplay().getRotation();
+            int degrees = turned * 90;
+            boolean front = info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT;
+            final int angle = front ? (info.orientation + degrees) % 360 : (info.orientation - degrees + 360) % 360;
+            camera.setDisplayOrientation(front ? (360 - angle) % 360 : angle);
             Camera.Parameters p = camera.getParameters();
             Camera.Size best = p.getPreviewSize();
             // дома лучшее до 1080p, через интернет 640x480
@@ -65,6 +88,10 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
             camera.setParameters(p);
             camera.setPreviewDisplay(holder);
             final int w = best.width, h = best.height;
+            final boolean upright = angle % 180 != 0;
+            shownW = upright ? h : w;
+            shownH = upright ? w : h;
+            fit();
             final long[] last = { 0 };
             for (int i = 0; i < 3; i++) camera.addCallbackBuffer(new byte[w * h * 3 / 2]);
             camera.setPreviewCallbackWithBuffer((data, c) -> {
@@ -72,7 +99,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
                 if (!low || now - last[0] >= 66) {
                     last[0] = now;
                     ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    new YuvImage(data, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), low ? 55 : 88, out);
+                    new YuvImage(turn(data, w, h, angle), ImageFormat.NV21, shownW, shownH, null).compressToJpeg(new Rect(0, 0, shownW, shownH), low ? 55 : 85, out);
                     frame = out.toByteArray();
                     number++;
                 }
@@ -82,6 +109,38 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
         } catch (Exception e) {
             Toast.makeText(this, "Камера недоступна: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    // предпросмотр вписывается в экран с теми же пропорциями, что и кадр
+    private void fit() {
+        if (shownW == 0 || root.getWidth() == 0) return;
+        float scale = Math.min((float) root.getWidth() / shownW, (float) root.getHeight() / shownH);
+        view.setLayoutParams(new FrameLayout.LayoutParams((int) (shownW * scale), (int) (shownH * scale), Gravity.CENTER));
+    }
+
+    // поворот кадра NV21, чтобы на ПК картинка была той же стороной вверх, что и в жизни
+    private static byte[] turn(byte[] d, int w, int h, int angle) {
+        if (angle == 0) return d;
+        byte[] out = new byte[w * h * 3 / 2];
+        int size = w * h, i = 0;
+        if (angle == 180) {
+            for (; i < size; i++) out[i] = d[size - 1 - i];
+            for (int j = 0; j < size / 2; j += 2) {
+                out[size + j] = d[size + size / 2 - 2 - j];
+                out[size + j + 1] = d[size + size / 2 - 1 - j];
+            }
+            return out;
+        }
+        boolean right = angle == 90;
+        for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++) out[i++] = right ? d[(h - 1 - y) * w + x] : d[y * w + (w - 1 - x)];
+        for (int x = 0; x < w; x += 2)
+            for (int y = 0; y < h / 2; y++) {
+                int from = size + (right ? (h / 2 - 1 - y) * w + x : y * w + (w - 2 - x));
+                out[i++] = d[from];
+                out[i++] = d[from + 1];
+            }
+        return out;
     }
 
     private void close() {
@@ -150,6 +209,7 @@ public class CameraActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onDestroy() {
         running = false;
+        ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(rotation);
         close();
         try { if (server != null) server.close(); } catch (IOException ignored) { }
         super.onDestroy();

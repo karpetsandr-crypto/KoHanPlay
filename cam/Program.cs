@@ -29,6 +29,8 @@ static class Program
         if (args.Length < 1) return;
         using var mutex = new Mutex(true, "KoHanCam", out bool first);
         if (!first) return;
+        // телефон в своей сети, системный прокси и VPN-прокси не нужны
+        WebRequest.DefaultWebProxy = null;
         // камера появляется сразу, с чёрным кадром: иначе программы не могут её открыть до первого кадра с телефона
         camera = scCreateCamera(canvas.Width, canvas.Height, 30);
         lock (gate) Send();

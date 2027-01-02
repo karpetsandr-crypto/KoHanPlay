@@ -13,6 +13,9 @@ public class RemoteActivity extends Activity {
     private final java.util.concurrent.ExecutorService net = java.util.concurrent.Executors.newFixedThreadPool(4);
     private volatile String good = "";
     private long checked;
+    private boolean resumed;
+    private Runnable pending;
+    private int tunnelRun;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -45,7 +48,9 @@ public class RemoteActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         js("window.pause&&pause(false)");
+        if (pending != null) { Runnable next = pending; pending = null; next.run(); }
         try {
             Intent keep = new Intent(this, KeepService.class);
             if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(keep); else startService(keep);
@@ -54,6 +59,7 @@ public class RemoteActivity extends Activity {
 
     @Override
     protected void onPause() {
+        resumed = false;
         js("window.pause&&pause(true)");
         super.onPause();
     }
@@ -304,6 +310,11 @@ public class RemoteActivity extends Activity {
     // трансляция из чужой сети через встроенный Tailscale
     @JavascriptInterface
     public void farPlay() {
+        tunnel(this::farReady);
+    }
+
+    // поднимает туннель Tailscale и выполняет действие, когда он готов
+    private void tunnel(final Runnable ready) {
         String pc = android.net.Uri.parse(get("away")).getHost();
         if (pc == null) { toast("Нет внешнего адреса ПК"); return; }
         StringBuilder network = new StringBuilder();
@@ -320,17 +331,20 @@ public class RemoteActivity extends Activity {
         dir.mkdirs();
         com.kohan.ktunnel.Ktunnel.start(dir.getAbsolutePath(), network.toString(), pc);
         toast("Подключаюсь…");
-        runOnUiThread(() -> watch(0, ""));
+        runOnUiThread(() -> watch(++tunnelRun, 0, "", ready));
     }
 
     private void toast(String text) {
         runOnUiThread(() -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show());
     }
 
-    private void watch(int seconds, String opened) {
+    private void watch(final int run, int seconds, String opened, final Runnable ready) {
+        // повторное нажатие заменяет прежнее ожидание
+        if (run != tunnelRun) return;
         String state = com.kohan.ktunnel.Ktunnel.status();
         if (state.equals("ready")) {
-            farReady();
+            // пока открыт вход в браузере, новый экран открыть нельзя: ждём возвращения
+            if (resumed) ready.run(); else pending = ready;
             return;
         }
         if (state.startsWith("error")) { toast(state); return; }
@@ -340,17 +354,23 @@ public class RemoteActivity extends Activity {
         }
         if (seconds > 180) { toast("Не удалось войти за 3 минуты"); return; }
         final String last = opened;
-        web.postDelayed(() -> watch(seconds + 1, last), 1000);
+        web.postDelayed(() -> watch(run, seconds + 1, last, ready), 1000);
     }
 
     // открывает камеру и возвращает адрес видео для ПК
     @JavascriptInterface
     public String webcam(boolean far) {
-        String key = java.util.UUID.randomUUID().toString().replace("-", "");
+        // ключ постоянный: адрес камеры не меняется, и ПК не остаётся со старым
+        String saved = prefs.getString("camkey", "");
+        if (saved.isEmpty()) { saved = java.util.UUID.randomUUID().toString().replace("-", ""); prefs.edit().putString("camkey", saved).apply(); }
+        final String key = saved;
         if (far) {
-            if (!com.kohan.ktunnel.Ktunnel.status().equals("ready")) { toast("Сначала нажмите «Играть из чужой сети» и дождитесь подключения"); return ""; }
-            startActivity(new Intent(this, CameraActivity.class).putExtra("key", key).putExtra("low", true));
-            return "http://127.0.0.1:8778/" + key;
+            // туннель поднимается сам, адрес странице передаём, когда камера открылась
+            runOnUiThread(() -> tunnel(() -> {
+                startActivity(new Intent(this, CameraActivity.class).putExtra("key", key).putExtra("low", true));
+                js("go0({cmd:'webcam',url:'http://127.0.0.1:8778/" + key + "'})");
+            }));
+            return "";
         }
         String ip = "";
         try {
