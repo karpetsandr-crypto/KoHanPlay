@@ -56,7 +56,6 @@ function App() {
     setStatus("Скачиваю обновление…");
     try { await invoke("before_update"); await update!.downloadAndInstall(); } catch (e) { setStatus(`Обновление не установилось: ${e}`); }
   };
-  const [tab, setTab] = useState("general");
   const win = getCurrentWindow();
   const checkNow = async () => {
     setStatus("Проверяю обновления…");
@@ -72,7 +71,7 @@ function App() {
       try {
         const w = warnings(await invoke<(number | null)[]>("stats"), load());
         setStatus(w[0] ?? "Готово к работе");
-        if (w.length && Date.now() - last > 300000) {
+        if (w.length && load().notify && Date.now() - last > 300000) {
           last = Date.now();
           if ((await isPermissionGranted()) || (await requestPermission()) === "granted") sendNotification({ title: "KoHanPlay", body: w.join(". ") });
         }
@@ -82,13 +81,12 @@ function App() {
   }, []);
   const [page, setPage] = useState<Page>("home");
   const [calm, setCalm] = useState(() => stored("calm"));
-  const [compact, setCompact] = useState(() => stored("compact"));
   const toggle = (k: string, v: boolean, set: (v: boolean) => void) => {
     set(v);
     try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* настройка действует до перезапуска */ }
   };
   return (
-    <div data-page={page} className={`app${calm ? " calm" : ""}${compact ? " compact" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
+    <div data-page={page} className={`app${calm ? " calm" : ""}`} style={{ zoom, width: `calc(100vw / ${zoom})`, height: `calc(100vh / ${zoom})` }}>
       <nav>
         <div className="brand"><img src="/emblem.png" alt="" /><span>KoHan<b>Play</b></span></div>
         {menu.map(([id, Icon, label]) => (
@@ -104,19 +102,7 @@ function App() {
       </div>
       <main>
         {page === "settings" ? (
-          <section className="panel">
-            <h2>Настройки</h2>
-            <div className="bar">{[["general", "Общие"], ["overlay", "Оверлей"], ["library", "Библиотека"]].map(([k, n]) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
-            {tab === "general" && <>
-            <label className="check"><input type="checkbox" checked={calm} onChange={(e) => toggle("calm", e.target.checked, setCalm)} />Отключить свечение и анимации</label>
-            <label className="check"><input type="checkbox" checked={compact} onChange={(e) => toggle("compact", e.target.checked, setCompact)} />Компактный режим</label>
-            </>}
-            <p>Для оверлея переключите игру в режим «Окно без рамки».</p>
-            {tab === "general" && <label>Размер интерфейса<select value={mode} onChange={(e) => change(e.target.value)}><option value="0.85">85%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>}
-            {tab === "general" && <><button className="act" onClick={checkNow}>Проверить обновления</button><p role="status">{status}</p></>}
-            <Extra tab={tab} />
-            <p>Версия 0.38.0</p>
-          </section>
+          <Extra calm={calm} setCalm={(v) => toggle("calm", v, setCalm)} zoom={mode} setZoom={change} checkNow={checkNow} status={status} />
         ) : page === "optimize" ? (
           <Optimize />
         ) : page === "lan" ? (
@@ -134,7 +120,7 @@ function App() {
         <Deck />
       </aside>
       <footer>
-        <span><i className="ok" />{status}</span><span>Версия: 0.38.0</span><Count />
+        <span><i className="ok" />{status}</span><span>Версия: 0.39.1</span><Count />
         {update && <button className="primary" onClick={install}>Обновить до {update.version}</button>}
       </footer>
     </div>
